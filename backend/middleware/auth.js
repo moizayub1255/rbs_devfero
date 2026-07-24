@@ -1,0 +1,51 @@
+const { verifyToken } = require('../utils/authUtils');
+const supabase = require('../config/supabase');
+
+// Verifies the JWT and attaches the CURRENT user record from the DB
+// (not just the token payload) so a disabled/deleted account is
+// blocked immediately, even with a still-valid token.
+const requireAuth = async (req, res, next) => {
+  try {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+    if (!token) return res.status(401).json({ message: 'Not authenticated' });
+
+    const decoded = verifyToken(token);
+
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', decoded.id)
+      .single();
+
+    if (error || !user) return res.status(401).json({ message: 'Account not found' });
+    if (user.status === 'inactive') {
+      return res.status(403).json({ message: 'Your account has been disabled. Contact your admin.' });
+    }
+
+    req.user = user;
+    next();
+  } catch (err) {
+    return res.status(401).json({ message: 'Invalid or expired session' });
+  }
+};
+
+// Restrict to specific roles, e.g. requireRole('admin','manager')
+const requireRole = (...roles) => (req, res, next) => {
+  if (!req.user || !roles.includes(req.user.role)) {
+    return res.status(403).json({ message: 'You do not have access to this action' });
+  }
+  next();
+};
+
+// Restrict by permission key in users.permissions jsonb
+const requirePermission = (key) => (req, res, next) => {
+  if (req.user.role === 'admin' || req.user.role === 'manager') return next();
+  const perms = req.user.permissions || {};
+  if (!perms[key]) {
+    return res.status(403).json({ message: 'You do not have permission to access this feature' });
+  }
+  next();
+};
+
+module.exports = { requireAuth, requireRole, requirePermission };

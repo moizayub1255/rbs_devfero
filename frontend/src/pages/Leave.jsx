@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react';
+import { Check, X, Plus } from 'lucide-react';
+import { leavesApi } from '../services/endpoints';
+import { useAuth } from '../context/AuthContext';
+import DataTable from '../components/common/DataTable';
+import Modal from '../components/common/Modal';
+import Badge from '../components/common/Badge';
+
+export default function Leave() {
+  const { isAdminLike } = useAuth();
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState({ start_date: '', end_date: '', reason: '' });
+
+  const load = () => { setLoading(true); leavesApi.list().then(({ data }) => setRows(data)).finally(() => setLoading(false)); };
+  useEffect(load, []);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    await leavesApi.request(form);
+    setModalOpen(false);
+    setForm({ start_date: '', end_date: '', reason: '' });
+    load();
+  };
+
+  const setStatus = async (id, status) => { await leavesApi.setStatus(id, status); load(); };
+
+  const columns = [
+    ...(isAdminLike ? [{ key: 'name', header: 'Employee', render: (r) => r.employees?.name }] : []),
+    { key: 'start_date', header: 'From' },
+    { key: 'end_date', header: 'To' },
+    { key: 'reason', header: 'Reason' },
+    { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
+    ...(isAdminLike ? [{
+      key: 'actions', header: '', render: (r) => r.status === 'pending' ? (
+        <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+          <button className="btn-ghost !p-2 text-emerald-500" onClick={() => setStatus(r.id, 'accepted')}><Check size={15} /></button>
+          <button className="btn-ghost !p-2 text-red-500" onClick={() => setStatus(r.id, 'rejected')}><X size={15} /></button>
+        </div>
+      ) : null,
+    }] : []),
+  ];
+
+  return (
+    <div>
+      <div className="flex justify-end mb-4">
+        {!isAdminLike && (
+          <button className="btn-primary" onClick={() => setModalOpen(true)}><Plus size={16} /> Request Leave</button>
+        )}
+      </div>
+      <DataTable columns={columns} rows={rows} loading={loading} emptyText="No leave requests yet" />
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Request Leave">
+        <form onSubmit={submit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div><label className="label">Start Date</label><input required type="date" className="input" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} /></div>
+            <div><label className="label">End Date</label><input required type="date" className="input" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} /></div>
+          </div>
+          <div>
+            <label className="label">Reason</label>
+            <textarea required className="input" rows={3} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-secondary" onClick={() => setModalOpen(false)}>Cancel</button>
+            <button className="btn-primary">Submit Request</button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
