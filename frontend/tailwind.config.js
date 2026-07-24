@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  darkMode: 'media', // follows the OS/device theme automatically — no manual toggle
+  darkMode: 'class', // manual toggle
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
