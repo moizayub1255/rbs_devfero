@@ -30,7 +30,12 @@ export default function Dashboard() {
         <StatCard icon={ClipboardCheck} label="My Tasks" value={loading ? '—' : data.my_tasks} tone="amber" />
         <StatCard icon={CalendarCheck} label="My Attendance" value={loading ? '—' : (data.my_attendance ? <Badge status={data.my_attendance} /> : '—')} tone="royal" />
         <StatCard icon={Users} label="Team Size" value={loading ? '—' : data.team_size} tone="slate" />
-        <StatCard icon={UserCheck} label="Present Today" value={loading ? '—' : data.present_today} tone="green" />
+        <StatCard
+          icon={UserCheck}
+          label="Present Today"
+          value={loading ? '—' : (data ? `${data.present_today}/${data.team_size}` : '—')}
+          tone="green"
+        />
       </div>
 
       <div className="grid lg:grid-cols-2 gap-5">
