@@ -22,8 +22,8 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
               <Boxes size={18} />
             </div>
             <div className="leading-tight">
-              <p className="font-display font-bold text-slate-800 dark:text-white text-sm">Business Portal</p>
-              <p className="text-[11px] text-slate-400">Royal Business Solution</p>
+              <p className="font-display font-bold text-slate-800 dark:text-white text-sm">Royal Business Solution</p>
+              {/* <p className="text-[11px] text-slate-400"></p> */}
             </div>
           </div>
           <button className="lg:hidden btn-ghost !p-1.5" onClick={onCloseMobile}><X size={18} /></button>
