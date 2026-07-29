@@ -30,9 +30,23 @@ router.post('/', async (req, res) => {
   const { data, error } = await supabase
     .from('leaves')
     .insert([{ employee_id: empId, requested_by: req.user.id, start_date, end_date, reason }])
-    .select()
+    .select('*, employees(name)')
     .single();
   if (error) return res.status(500).json({ message: error.message });
+
+  // Notify every admin/manager that a new leave request needs review
+  const io = req.app.get('io');
+  const { data: admins } = await supabase.from('users').select('id').in('role', ['admin', 'manager']).eq('status', 'active');
+  for (const admin of admins || []) {
+    if (admin.id === req.user.id) continue;
+    await notifyUser(io, admin.id, {
+      type: 'leave',
+      title: 'New leave request',
+      message: `${data.employees?.name || req.user.full_name} requested leave from ${start_date} to ${end_date}.`,
+      related_id: data.id,
+    });
+  }
+
   res.status(201).json(data);
 });
 
