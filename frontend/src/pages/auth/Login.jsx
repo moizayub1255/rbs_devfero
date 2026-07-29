@@ -36,7 +36,7 @@ export default function Login() {
           <div className="h-14 w-14 rounded-2xl bg-royal-600 text-white flex items-center justify-center shadow-glow mb-4">
             <Boxes size={26} />
           </div>
-          <h1 className="font-display font-bold text-2xl text-slate-800 dark:text-white">Business Portal</h1>
+          <h1 className="font-display font-bold text-2xl text-slate-800 dark:text-white">Royal Business Solutions</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Sign in to manage your workspace</p>
         </div>
 

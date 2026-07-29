@@ -1,5 +1,6 @@
 const { verifyToken } = require('../utils/authUtils');
 const supabase = require('../config/supabase');
+const { notifyUser } = require('../utils/notify');
 
 function initSockets(io) {
   // Auth handshake — client passes JWT as `auth.token`
@@ -19,6 +20,8 @@ function initSockets(io) {
     const userId = socket.user.id;
     socket.join(`user:${userId}`);
 
+    const { data: me } = await supabase.from('users').select('full_name').eq('id', userId).single();
+
     await supabase.from('users').update({ last_seen: new Date().toISOString() }).eq('id', userId);
     io.emit('presence:update', { userId, online: true });
 
@@ -36,6 +39,24 @@ function initSockets(io) {
       if (error) return ack && ack({ error: error.message });
       io.to(`channel:${channelId}`).emit('channel:message', data);
       ack && ack({ data });
+
+      // Notify everyone who can see this channel (except the sender)
+      const { data: channel } = await supabase.from('chat_channels').select('*').eq('id', channelId).single();
+      if (channel) {
+        let recipientsQuery = supabase.from('users').select('id, department, role').neq('id', userId).eq('status', 'active');
+        const { data: candidates } = await recipientsQuery;
+        const recipients = (candidates || []).filter(
+          (u) => channel.departments.length === 0 || ['admin', 'manager'].includes(u.role) || channel.departments.includes(u.department)
+        );
+        for (const r of recipients) {
+          await notifyUser(io, r.id, {
+            type: 'channel_message',
+            title: `New message in #${channel.name}`,
+            message: `${me?.full_name || 'Someone'}: ${content ? content.slice(0, 80) : '📎 sent an image'}`,
+            related_id: channelId,
+          });
+        }
+      }
     });
 
     // ---- Direct messages ----
@@ -56,6 +77,14 @@ function initSockets(io) {
 
       io.to(`user:${receiverId}`).emit('dm:message', data);
       ack && ack({ data });
+
+      // Real notification for the receiver — shows in the bell + plays sound
+      await notifyUser(io, receiverId, {
+        type: 'dm',
+        title: `New message from ${me?.full_name || 'a teammate'}`,
+        message: content ? content.slice(0, 80) : '📎 sent an image',
+        related_id: data.id,
+      });
     });
 
     socket.on('dm:typing', ({ receiverId, typing }) => {

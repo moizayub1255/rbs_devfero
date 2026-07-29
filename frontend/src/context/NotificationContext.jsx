@@ -35,15 +35,7 @@ export function NotificationProvider({ children }) {
     return () => socket.off('notification:new', handler);
   }, [socket, pushToast]);
 
-  useEffect(() => {
-    if (!socket) return;
-    const dmHandler = (msg) => {
-      if (window.location.pathname.includes('/chat')) return; // avoid double-noise while chat is open
-      playNotificationSound();
-    };
-    socket.on('dm:message', dmHandler);
-    return () => socket.off('dm:message', dmHandler);
-  }, [socket]);
+
 
   const markRead = async (id) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
