@@ -6,6 +6,7 @@ import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import Badge from '../../components/common/Badge';
 import { Pencil, Trash2 } from 'lucide-react';
+import { downloadCsv } from '../../utils/downloadCsv';
 
 const DEPARTMENTS = ['HR', 'Sales', 'Objections', 'Management', 'General'];
 const STATUSES = ['active', 'onleave', 'absent', 'resigned'];
@@ -86,7 +87,7 @@ export default function Employees() {
       <Toolbar
         search={search} onSearchChange={setSearch} placeholder="Search employees…"
         onAdd={openAdd} addLabel="Add Employee"
-        onExport={() => window.open(employeesApi.exportCsvUrl(), '_blank')}
+        onExport={() => downloadCsv('/employees/export/csv', 'employees.csv')}
       />
       <DataTable columns={columns} rows={rows} loading={loading} onRowClick={setDetail} emptyText="No employees added yet" />
 

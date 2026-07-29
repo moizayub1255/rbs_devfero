@@ -6,6 +6,7 @@ import DataTable from '../components/common/DataTable';
 import Toolbar from '../components/common/Toolbar';
 import Modal from '../components/common/Modal';
 import Badge from '../components/common/Badge';
+import { downloadCsv } from '../utils/downloadCsv';
 
 const emptyForm = { employee_id: '', month: '', base: '', bonus: '0', deduction: '0', status: 'pending' };
 
@@ -53,7 +54,7 @@ export default function Payroll() {
       ),
     }] : [{
       key: 'download', header: '', render: () => (
-        <button className="btn-ghost !p-2" onClick={(e) => { e.stopPropagation(); window.open(payrollApi.exportCsvUrl(), '_blank'); }}><Download size={15} /></button>
+        <button className="btn-ghost !p-2" onClick={(e) => { e.stopPropagation(); downloadCsv('/payroll/export/csv', 'payroll.csv'); }}><Download size={15} /></button>
       ),
     }]),
   ];
@@ -63,7 +64,7 @@ export default function Payroll() {
       <Toolbar
         search={search} onSearchChange={setSearch} placeholder="Search by employee…"
         onAdd={isAdminLike ? openAdd : undefined} addLabel="Add Payroll"
-        onExport={() => window.open(payrollApi.exportCsvUrl(), '_blank')}
+        onExport={() => downloadCsv('/payroll/export/csv', 'payroll.csv')}
       />
       <DataTable columns={columns} rows={rows} loading={loading} emptyText="No payroll records yet" />
 
