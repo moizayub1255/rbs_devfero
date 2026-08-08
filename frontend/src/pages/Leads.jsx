@@ -9,6 +9,10 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import Badge from '../components/common/Badge';
 import StatCard from '../components/common/StatCard';
 
+
+const stageLabel = (s) => s.replace(/_/g, ' ').toUpperCase();
+
+
 const FUELS = [
   ['electric_only', 'Electric Only'], ['gas_only', 'Gas Only'], ['water_only', 'Water Only'],
   ['elec_and_gas', 'Elec & Gas'], ['elec_and_water', 'Elec & Water'], ['elec_gas_and_water', 'Elec, Gas & Water'],
@@ -101,7 +105,7 @@ export default function Leads() {
             </select>
             <select className="input !w-auto" value={stage} onChange={(e) => setStage(e.target.value)}>
               <option value="all">All Stages</option>
-              {STAGES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+              {STAGES.map((s) => <option key={s} value={s}>{stageLabel(s)}</option>)}
             </select>
             {isAdminLike && (
               <select className="input !w-auto" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
@@ -138,7 +142,7 @@ export default function Leads() {
           <div>
             <label className="label">Stage</label>
             <select className="input" value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })}>
-              {STAGES.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+              {STAGES.map((s) => <option key={s} value={s}>{stageLabel(s)}</option>)}
             </select>
           </div>
           <div><label className="label">Date</label><input type="date" className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
