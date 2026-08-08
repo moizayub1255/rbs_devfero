@@ -8,7 +8,7 @@ import Modal from '../components/common/Modal';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import Badge from '../components/common/Badge';
 
-const TEAMS = ['Sales', 'HR', 'Objections', 'Management', 'General'];
+const TEAMS = ['Sales', 'Objections', 'Management'];
 const PRIORITIES = ['low', 'medium', 'high'];
 const STATUSES = ['not_started', 'in_progress', 'completed'];
 
