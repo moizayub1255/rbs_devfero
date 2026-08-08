@@ -9,17 +9,18 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import Badge from '../components/common/Badge';
 import StatCard from '../components/common/StatCard';
 
-
-const stageLabel = (s) => s.replace(/_/g, ' ').toUpperCase();
-
-
 const FUELS = [
   ['electric_only', 'Electric Only'], ['gas_only', 'Gas Only'], ['water_only', 'Water Only'],
   ['elec_and_gas', 'Elec & Gas'], ['elec_and_water', 'Elec & Water'], ['elec_gas_and_water', 'Elec, Gas & Water'],
 ];
-const STAGES = ['new', 'contacted', 'quoted', 'negotiating', 'lost', 'no_stage'];
+const STAGES = ['new', 'contacted', 'quoted', 'negotiating', 'lost', 'no_stage', 'sale_done'];
+const stageLabel = (s) => s.replace(/_/g, ' ').toUpperCase();
 
-const emptyForm = { name: '', business: '', type: '', fuel: 'electric_only', stage: 'new', date: '', assigned_to: '', notes: '' };
+const emptyForm = {
+  name: '', business: '', type: '', fuel: 'electric_only', stage: 'new', date: '', assigned_to: '',
+  address: '', phone: '', email: '', supplier: '', monthly_value: '', created_by: '',
+  callback_date: '', callback_time: '', notes: '',
+};
 
 export default function Leads() {
   const { isAdminLike, user } = useAuth();
@@ -36,6 +37,7 @@ export default function Leads() {
   const [editingId, setEditingId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -43,11 +45,17 @@ export default function Leads() {
     leadsApi.stats().then(({ data }) => setStats(data));
   };
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [search, type, stage, assignedTo]);
-  useEffect(() => { if (isAdminLike) usersApi.directory().then(({ data }) => setUsers(data)); }, []);
+  useEffect(() => { usersApi.directory().then(({ data }) => setUsers(data)); }, []);
 
-  const openAdd = () => { setForm({ ...emptyForm, assigned_to: isAdminLike ? '' : user.id }); setEditingId(null); setModalOpen(true); };
+  const openAdd = () => { setForm({ ...emptyForm, assigned_to: isAdminLike ? '' : user.id, created_by: user.id }); setEditingId(null); setModalOpen(true); };
   const openEdit = (row) => {
-    setForm({ name: row.name, business: row.business, type: row.type, fuel: row.fuel, stage: row.stage, date: row.date?.slice(0, 10) || '', assigned_to: row.assigned_to || '', notes: row.notes || '' });
+    setForm({
+      name: row.name, business: row.business, type: row.type, fuel: row.fuel, stage: row.stage,
+      date: row.date?.slice(0, 10) || '', assigned_to: row.assigned_to || '', address: row.address || '',
+      phone: row.phone || '', email: row.email || '', supplier: row.supplier || '', monthly_value: row.monthly_value || '',
+      created_by: row.created_by || '', callback_date: row.callback_date || '', callback_time: row.callback_time || '',
+      notes: row.notes || '',
+    });
     setEditingId(row.id);
     setDetail(null);
     setModalOpen(true);
@@ -55,10 +63,15 @@ export default function Leads() {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (editingId) await leadsApi.update(editingId, form);
-    else await leadsApi.create(form);
-    setModalOpen(false);
-    load();
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const payload = { ...form, monthly_value: Number(form.monthly_value) || 0 };
+      if (editingId) await leadsApi.update(editingId, payload);
+      else await leadsApi.create(payload);
+      setModalOpen(false);
+      load();
+    } finally { setSubmitting(false); }
   };
 
   const remove = async () => { await leadsApi.remove(confirmDelete.id); setConfirmDelete(null); setDetail(null); load(); };
@@ -83,12 +96,13 @@ export default function Leads() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-4">
         <StatCard icon={Target} label="Total" value={stats.total ?? '—'} tone="royal" />
         <StatCard icon={Target} label="New" value={stats.new ?? 0} tone="royal" />
         <StatCard icon={Target} label="Contacted" value={stats.contacted ?? 0} tone="slate" />
         <StatCard icon={Target} label="Quoted" value={stats.quoted ?? 0} tone="amber" />
         <StatCard icon={Target} label="Negotiating" value={stats.negotiating ?? 0} tone="amber" />
+        <StatCard icon={Target} label="Sale Done" value={stats.sale_done ?? 0} tone="green" />
         <StatCard icon={Target} label="Lost" value={stats.lost ?? 0} tone="red" />
         <StatCard icon={Target} label="No Stage" value={stats.no_stage ?? 0} tone="slate" />
       </div>
@@ -125,6 +139,9 @@ export default function Leads() {
         <form onSubmit={submit} className="grid sm:grid-cols-2 gap-4">
           <div><label className="label">Name</label><input required className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           <div><label className="label">Business</label><input className="input" value={form.business} onChange={(e) => setForm({ ...form, business: e.target.value })} /></div>
+          <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+          <div><label className="label">Email</label><input type="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+          <div className="sm:col-span-2"><label className="label">Address</label><input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
           <div>
             <label className="label">Type</label>
             <select className="input" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
@@ -139,6 +156,8 @@ export default function Leads() {
               {FUELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </div>
+          <div><label className="label">Supplier</label><input className="input" value={form.supplier} onChange={(e) => setForm({ ...form, supplier: e.target.value })} /></div>
+          <div><label className="label">Monthly Value ($)</label><input type="number" className="input" value={form.monthly_value} onChange={(e) => setForm({ ...form, monthly_value: e.target.value })} /></div>
           <div>
             <label className="label">Stage</label>
             <select className="input" value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })}>
@@ -147,21 +166,37 @@ export default function Leads() {
           </div>
           <div><label className="label">Date</label><input type="date" className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
           {isAdminLike && (
-            <div className="sm:col-span-2">
-              <label className="label">Assigned To</label>
-              <select className="input" value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}>
-                <option value="">Unassigned</option>
-                {users.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
-              </select>
-            </div>
+            <>
+              <div>
+                <label className="label">Assigned To</label>
+                <select className="input" value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}>
+                  <option value="">Unassigned</option>
+                  {users.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="label">Lead Created By</label>
+                <select className="input" value={form.created_by} onChange={(e) => setForm({ ...form, created_by: e.target.value })}>
+                  {users.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+                </select>
+              </div>
+            </>
           )}
+          <div>
+            <label className="label">Callback Date</label>
+            <input type="date" className="input" value={form.callback_date} onChange={(e) => setForm({ ...form, callback_date: e.target.value })} />
+          </div>
+          <div>
+            <label className="label">Callback Time</label>
+            <input type="time" className="input" value={form.callback_time} onChange={(e) => setForm({ ...form, callback_time: e.target.value })} />
+          </div>
           <div className="sm:col-span-2">
-            <label className="label">Notes</label>
+            <label className="label">Notes <span className="normal-case font-normal text-slate-400">(typing "followup" or "objection" auto-creates a task)</span></label>
             <textarea className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
           <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
             <button type="button" className="btn-secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-            <button className="btn-primary">{editingId ? 'Save Changes' : 'Add Lead'}</button>
+            <button disabled={submitting} className="btn-primary">{submitting ? 'Saving…' : (editingId ? 'Save Changes' : 'Add Lead')}</button>
           </div>
         </form>
       </Modal>
@@ -174,6 +209,10 @@ export default function Leads() {
               <Info label="Type" value={detail.type} />
               <Info label="Fuel" value={detail.fuel?.replace(/_/g, ' ')} />
               <Info label="Stage" value={<Badge status={detail.stage} />} />
+              <Info label="Phone" value={detail.phone} />
+              <Info label="Email" value={detail.email} />
+              <Info label="Supplier" value={detail.supplier} />
+              <Info label="Monthly Value" value={`$${detail.monthly_value || 0}`} />
               <Info label="Date" value={detail.date} />
               <Info label="Notes" value={detail.notes} />
             </div>
