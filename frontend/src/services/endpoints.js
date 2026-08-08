@@ -41,6 +41,7 @@ export const payrollApi = {
   list: (params) => api.get('/payroll', { params }),
   create: (payload) => api.post('/payroll', payload),
   update: (id, payload) => api.put(`/payroll/${id}`, payload),
+  updateNote: (id, employee_note) => api.patch(`/payroll/${id}/note`, { employee_note }),
   exportCsvUrl: () => `${api.defaults.baseURL}/payroll/export/csv`,
 };
 

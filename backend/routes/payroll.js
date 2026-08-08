@@ -9,7 +9,6 @@ async function myEmployeeId(userId) {
   return data?.id || null;
 }
 
-// GET /api/payroll?search=&month=
 router.get('/', async (req, res) => {
   const { search, month } = req.query;
   let query = supabase.from('payroll').select('*, employees(id, name, department)').order('created_at', { ascending: false });
@@ -26,25 +25,24 @@ router.get('/', async (req, res) => {
   res.json(filtered);
 });
 
-// POST /api/payroll — admin/manager only
 router.post('/', async (req, res) => {
   if (!['admin', 'manager'].includes(req.user.role)) return res.status(403).json({ message: 'Not allowed' });
-  const { employee_id, month, base, bonus, deduction, status } = req.body;
+  const { employee_id, month, base, bonus, commission, deduction, status, admin_note } = req.body;
   const { data, error } = await supabase
     .from('payroll')
-    .insert([{ employee_id, month, base, bonus, deduction, status }])
+    .insert([{ employee_id, month, base, bonus, commission, deduction, status, admin_note }])
     .select('*, employees(name, department)')
     .single();
   if (error) return res.status(500).json({ message: error.message });
   res.status(201).json(data);
 });
 
-// PUT /api/payroll/:id
 router.put('/:id', async (req, res) => {
   if (!['admin', 'manager'].includes(req.user.role)) return res.status(403).json({ message: 'Not allowed' });
+  const { employee_id, month, base, bonus, commission, deduction, status, admin_note } = req.body;
   const { data, error } = await supabase
     .from('payroll')
-    .update(req.body)
+    .update({ employee_id, month, base, bonus, commission, deduction, status, admin_note })
     .eq('id', req.params.id)
     .select('*, employees(name, department)')
     .single();
@@ -52,12 +50,24 @@ router.put('/:id', async (req, res) => {
   res.json(data);
 });
 
-// GET /api/payroll/export/csv
+// Employee updates ONLY their own note, on their own payroll row
+router.patch('/:id/note', async (req, res) => {
+  const { employee_note } = req.body;
+  const empId = await myEmployeeId(req.user.id);
+
+  let query = supabase.from('payroll').update({ employee_note }).eq('id', req.params.id);
+  if (!['admin', 'manager'].includes(req.user.role)) query = query.eq('employee_id', empId || '00000000-0000-0000-0000-000000000000');
+
+  const { data, error } = await query.select('*, employees(name, department)').single();
+  if (error) return res.status(500).json({ message: error.message });
+  res.json(data);
+});
+
 router.get('/export/csv', async (req, res) => {
   const { data, error } = await supabase.from('payroll').select('*, employees(name)');
   if (error) return res.status(500).json({ message: error.message });
-  const rows = data.map((r) => [r.employees?.name, r.month, r.base, r.bonus, r.deduction, r.net_pay, r.status].join(','));
-  const csv = ['Employee,Month,Base,Bonus,Deduction,NetPay,Status', ...rows].join('\n');
+  const rows = data.map((r) => [r.employees?.name, r.month, r.base, r.bonus, r.commission, r.deduction, r.net_pay, r.status].join(','));
+  const csv = ['Employee,Month,Base,Bonus,Commission,Deduction,NetPay,Status', ...rows].join('\n');
   res.setHeader('Content-Type', 'text/csv');
   res.setHeader('Content-Disposition', 'attachment; filename=payroll.csv');
   res.send(csv);
