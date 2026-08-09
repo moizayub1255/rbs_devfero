@@ -22,7 +22,7 @@ export default function Tasks() {
   const [editingId, setEditingId] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
 
-  const emptyForm = { description: '', assigned_to: '', assigned_by: user?.full_name, team: 'Sales', due_date: '', priority: 'medium', status: 'not_started', notes: '' };
+const emptyForm = { description: '', assigned_to: '', assigned_by: user?.full_name, team: 'Sales', due_date: '', due_time: '', priority: 'medium', status: 'not_started', notes: '' };
   const [form, setForm] = useState(emptyForm);
 
   const load = () => { setLoading(true); tasksApi.list(search).then(({ data }) => setRows(data)).finally(() => setLoading(false)); };
@@ -31,7 +31,7 @@ export default function Tasks() {
 
   const openAdd = () => { setForm(emptyForm); setEditingId(null); setModalOpen(true); };
   const openEdit = (row) => {
-    setForm({ description: row.description, assigned_to: row.assigned_to || '', team: row.team || 'Sales', due_date: row.due_date?.slice(0, 10) || '', priority: row.priority, status: row.status, notes: row.notes || '' });
+    setForm({ description: row.description, assigned_to: row.assigned_to || '', team: row.team || 'Sales', due_date: row.due_date?.slice(0, 10) || '', due_time: row.due_time || '', priority: row.priority, status: row.status, notes: row.notes || '' });
     setEditingId(row.id);
     setModalOpen(true);
   };
@@ -97,6 +97,8 @@ export default function Tasks() {
           </div>
           <div><label className="label">Due Date</label><input type="date" className="input" value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></div>
           <div>
+          
+<div><label className="label">Due Time</label><input type="time" className="input" value={form.due_time} onChange={(e) => setForm({ ...form, due_time: e.target.value })} /></div>
             <label className="label">Priority</label>
             <select className="input" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
               {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
