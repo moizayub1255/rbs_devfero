@@ -29,12 +29,12 @@ function initSockets(io) {
     socket.on('channel:join', (channelId) => socket.join(`channel:${channelId}`));
     socket.on('channel:leave', (channelId) => socket.leave(`channel:${channelId}`));
 
-    socket.on('channel:message', async ({ channelId, content, imageUrl }, ack) => {
-      const { data, error } = await supabase
-        .from('channel_messages')
-        .insert([{ channel_id: channelId, sender_id: userId, content: content || null, image_url: imageUrl || null }])
-        .select('*, sender:sender_id(id, full_name, avatar_url)')
-        .single();
+    socket.on('channel:message', async ({ channelId, content, imageUrl, fileUrl, fileName }, ack) => {
+  const { data, error } = await supabase
+    .from('channel_messages')
+    .insert([{ channel_id: channelId, sender_id: userId, content: content || null, image_url: imageUrl || null, file_url: fileUrl || null, file_name: fileName || null }])
+    .select('*, sender:sender_id(id, full_name, avatar_url)')
+    .single();
 
       if (error) return ack && ack({ error: error.message });
       io.to(`channel:${channelId}`).emit('channel:message', data);
@@ -60,12 +60,12 @@ function initSockets(io) {
     });
 
     // ---- Direct messages ----
-    socket.on('dm:send', async ({ receiverId, content, imageUrl }, ack) => {
-      const { data, error } = await supabase
-        .from('direct_messages')
-        .insert([{ sender_id: userId, receiver_id: receiverId, content: content || null, image_url: imageUrl || null, status: 'sent' }])
-        .select()
-        .single();
+    socket.on('dm:send', async ({ receiverId, content, imageUrl, fileUrl, fileName }, ack) => {
+  const { data, error } = await supabase
+    .from('direct_messages')
+    .insert([{ sender_id: userId, receiver_id: receiverId, content: content || null, image_url: imageUrl || null, file_url: fileUrl || null, file_name: fileName || null, status: 'sent' }])
+    .select()
+    .single();
       if (error) return ack && ack({ error: error.message });
 
       // If receiver is online, mark delivered immediately

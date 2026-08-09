@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { chatApi, usersApi, uploadApi } from '../services/endpoints';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
+import { Send, Image as ImageIcon, Check, CheckCheck, Hash, Circle, FileText } from 'lucide-react';
 
 export default function TeamChat() {
   const { user } = useAuth();
@@ -85,30 +86,35 @@ export default function TeamChat() {
   const openChannel = (id) => { setActiveType('channel'); setActiveId(id); setSearchParams({}); };
   const openDm = (id) => { setActiveType('dm'); setActiveId(id); setSearchParams({ dm: id }); };
 
-  const send = async (imageUrl = null) => {
-    if (!text.trim() && !imageUrl) return;
-    if (activeType === 'channel') {
-      socket.emit('channel:message', { channelId: activeId, content: text.trim() || null, imageUrl });
-    } else {
-      socket.emit('dm:send', { receiverId: activeId, content: text.trim() || null, imageUrl }, ({ data }) => {
-        if (data) setMessages((prev) => [...prev, data]);
-      });
-    }
-    setText('');
-  };
+  const send = async (attachment = {}) => {
+  const { imageUrl = null, fileUrl = null, fileName = null } = attachment;
+  if (!text.trim() && !imageUrl && !fileUrl) return;
+  if (activeType === 'channel') {
+    socket.emit('channel:message', { channelId: activeId, content: text.trim() || null, imageUrl, fileUrl, fileName });
+  } else {
+    socket.emit('dm:send', { receiverId: activeId, content: text.trim() || null, imageUrl, fileUrl, fileName }, ({ data }) => {
+      if (data) setMessages((prev) => [...prev, data]);
+    });
+  }
+  setText('');
+};
 
-  const onPickImage = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    try {
-      const { data } = await uploadApi.file(file);
-      await send(data.url);
-    } finally {
-      setUploading(false);
-      e.target.value = '';
+  const onPickFile = async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  setUploading(true);
+  try {
+    const { data } = await uploadApi.file(file);
+    if (file.type.startsWith('image/')) {
+      await send({ imageUrl: data.url });
+    } else {
+      await send({ fileUrl: data.url, fileName: file.name });
     }
-  };
+  } finally {
+    setUploading(false);
+    e.target.value = '';
+  }
+};
 
   const onTypingChange = (val) => {
     setText(val);
@@ -183,6 +189,11 @@ export default function TeamChat() {
                     <p className="text-[11px] font-semibold text-royal-500 mb-0.5">{m.sender?.full_name}</p>
                   )}
                   {m.image_url && <img src={m.image_url} alt="attachment" className="rounded-lg mb-1.5 max-h-56 object-cover" />}
+                  {m.file_url && (
+  <a href={m.file_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 mb-1.5 bg-black/10 dark:bg-white/10 rounded-lg px-3 py-2 text-sm underline">
+    <FileText size={16} /> {m.file_name || 'Download file'}
+  </a>
+)}
                   {m.content && <p className="text-sm whitespace-pre-wrap break-words">{m.content}</p>}
                   <div className={`flex items-center gap-1 mt-1 ${mine ? 'justify-end text-white/70' : 'justify-start text-slate-400'}`}>
                     <span className="text-[10px]">{format(new Date(m.created_at), 'h:mm a')}</span>
@@ -199,7 +210,7 @@ export default function TeamChat() {
         </div>
 
         <div className="p-3 border-t border-slate-100 dark:border-white/5 flex items-center gap-2 shrink-0">
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPickImage} />
+          <input ref={fileRef} type="file" hidden onChange={onPickFile} />
           <button className="btn-ghost !p-2.5" disabled={uploading} onClick={() => fileRef.current?.click()}>
             <ImageIcon size={18} />
           </button>
