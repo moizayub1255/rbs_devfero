@@ -73,4 +73,42 @@ router.get('/conversations', async (req, res) => {
   res.json([...map.entries()].map(([userId, lastMessage]) => ({ userId, lastMessage })));
 });
 
+
+// GET /api/chat/groups — groups I'm a member of
+router.get('/groups', async (req, res) => {
+  const { data, error } = await supabase
+    .from('chat_group_members')
+    .select('chat_groups(id, name, created_by, created_at)')
+    .eq('user_id', req.user.id);
+  if (error) return res.status(500).json({ message: error.message });
+  res.json((data || []).map((r) => r.chat_groups));
+});
+
+// POST /api/chat/groups — Management dept (or admin/manager) only
+router.post('/groups', async (req, res) => {
+  const isManagement = req.user.department === 'Management' || ['admin', 'manager'].includes(req.user.role);
+  if (!isManagement) return res.status(403).json({ message: 'Only Management can create groups' });
+
+  const { name, member_ids = [] } = req.body;
+  const { data: group, error } = await supabase.from('chat_groups').insert([{ name, created_by: req.user.id }]).select().single();
+  if (error) return res.status(500).json({ message: error.message });
+
+  const members = [...new Set([...member_ids, req.user.id])].map((user_id) => ({ group_id: group.id, user_id }));
+  await supabase.from('chat_group_members').insert(members);
+
+  res.status(201).json(group);
+});
+
+// GET /api/chat/groups/:id/messages
+router.get('/groups/:id/messages', async (req, res) => {
+  const { data, error } = await supabase
+    .from('group_messages')
+    .select('*, sender:sender_id(id, full_name, avatar_url)')
+    .eq('group_id', req.params.id)
+    .order('created_at', { ascending: true })
+    .limit(200);
+  if (error) return res.status(500).json({ message: error.message });
+  res.json(data);
+});
+
 module.exports = router;

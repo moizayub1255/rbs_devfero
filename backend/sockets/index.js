@@ -93,6 +93,27 @@ function initSockets(io) {
       },
     );
 
+
+    socket.on('group:join', (groupId) => socket.join(`group:${groupId}`));
+socket.on('group:leave', (groupId) => socket.leave(`group:${groupId}`));
+
+socket.on('group:message', async ({ groupId, content, imageUrl, fileUrl, fileName }, ack) => {
+  const { data, error } = await supabase
+    .from('group_messages')
+    .insert([{ group_id: groupId, sender_id: userId, content: content || null, image_url: imageUrl || null, file_url: fileUrl || null, file_name: fileName || null }])
+    .select('*, sender:sender_id(id, full_name, avatar_url)')
+    .single();
+  if (error) return ack && ack({ error: error.message });
+  io.to(`group:${groupId}`).emit('group:message', data);
+  ack && ack({ data });
+
+  const { data: members } = await supabase.from('chat_group_members').select('user_id').eq('group_id', groupId).neq('user_id', userId);
+  for (const m of members || []) {
+    await notifyUser(io, m.user_id, { type: 'group_message', title: 'New group message', message: `${me?.full_name}: ${content ? content.slice(0, 80) : '📎 sent an attachment'}`, related_id: groupId });
+  }
+});
+
+
     // ---- Direct messages ----
     socket.on(
       "dm:send",

@@ -80,6 +80,11 @@ export const chatApi = {
   channelMessages: (id) => api.get(`/chat/channels/${id}/messages`),
   dmHistory: (userId) => api.get(`/chat/dm/${userId}`),
   conversations: () => api.get('/chat/conversations'),
+  groups: () => api.get('/chat/groups'),
+groupMessages: (id) => api.get(`/chat/groups/${id}/messages`),
+createGroup: (payload) => api.post('/chat/groups', payload),
+
+
 };
 
 export const notificationsApi = {
@@ -99,3 +104,5 @@ export const uploadApi = {
     return api.post('/upload', form, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
 };
+
+
