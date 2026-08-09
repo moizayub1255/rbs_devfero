@@ -10,9 +10,13 @@ router.get('/channels', async (req, res) => {
   if (error) return res.status(500).json({ message: error.message });
 
   const isAdmin = ['admin', 'manager'].includes(req.user.role);
-  const visible = data.filter(
-    (c) => c.departments.length === 0 || isAdmin || c.departments.includes(req.user.department)
-  );
+  const allowedOverride = req.user.permissions?.allowed_channels;
+
+  const visible = data.filter((c) => {
+    if (isAdmin) return true;
+    if (Array.isArray(allowedOverride) && allowedOverride.length > 0) return allowedOverride.includes(c.key);
+    return c.departments.length === 0 || c.departments.includes(req.user.department);
+  });
   res.json(visible);
 });
 

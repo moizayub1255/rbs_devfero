@@ -28,6 +28,14 @@ const PERMISSION_GROUPS = [
   { label: 'CMMS', keys: [{ key: 'team_chat', label: 'Team Chat' }] },
 ];
 
+const CHANNEL_OPTIONS = [
+  { key: 'general', label: 'General' },
+  { key: 'hr', label: 'HR' },
+  { key: 'sales', label: 'Sales' },
+  { key: 'objections', label: 'Objections' },
+  { key: 'management', label: 'Management' },
+];
+
 const emptyForm = { full_name: '', email: '', password: '', role: 'employee', department: 'General' };
 
 function permCount(perms) {
@@ -46,6 +54,7 @@ export default function ManageLogins() {
   const [permUser, setPermUser] = useState(null);
   const [permDraft, setPermDraft] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const load = () => { setLoading(true); usersApi.list(search).then(({ data }) => setRows(data)).finally(() => setLoading(false)); };
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [search]);
@@ -59,15 +68,21 @@ export default function ManageLogins() {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (editingId) {
-      const payload = { ...form };
-      if (!payload.password) delete payload.password;
-      await usersApi.update(editingId, payload);
-    } else {
-      await usersApi.create(form);
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      if (editingId) {
+        const payload = { ...form };
+        if (!payload.password) delete payload.password;
+        await usersApi.update(editingId, payload);
+      } else {
+        await usersApi.create(form);
+      }
+      setModalOpen(false);
+      load();
+    } finally {
+      setSubmitting(false);
     }
-    setModalOpen(false);
-    load();
   };
 
   const toggleStatus = async (row) => {
@@ -130,7 +145,7 @@ export default function ManageLogins() {
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-            <button className="btn-primary">{editingId ? 'Save Changes' : 'Create Login'}</button>
+            <button disabled={submitting} className="btn-primary">{submitting ? 'Saving…' : (editingId ? 'Save Changes' : 'Create Login')}</button>
           </div>
         </form>
       </Modal>
@@ -155,6 +170,33 @@ export default function ManageLogins() {
               </div>
             </div>
           ))}
+
+          {permDraft.team_chat && (
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-royal-500 mb-2">Which chats can this user see?</p>
+              <div className="grid grid-cols-2 gap-2">
+                {CHANNEL_OPTIONS.map((c) => {
+                  const list = permDraft.allowed_channels || [];
+                  const checked = list.includes(c.key);
+                  return (
+                    <label key={c.key} className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded accent-royal-600"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked ? [...list, c.key] : list.filter((k) => k !== c.key);
+                          setPermDraft({ ...permDraft, allowed_channels: next });
+                        }}
+                      />
+                      {c.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <button className="btn-secondary" onClick={() => setPermUser(null)}>Cancel</button>
             <button className="btn-primary" onClick={savePerms}>Save Permissions</button>
