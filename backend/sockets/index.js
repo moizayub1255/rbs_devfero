@@ -1,111 +1,239 @@
-const { verifyToken } = require('../utils/authUtils');
-const supabase = require('../config/supabase');
-const { notifyUser } = require('../utils/notify');
+const { verifyToken } = require("../utils/authUtils");
+const supabase = require("../config/supabase");
+const { notifyUser } = require("../utils/notify");
 
 function initSockets(io) {
   // Auth handshake — client passes JWT as `auth.token`
   io.use((socket, next) => {
     try {
       const token = socket.handshake.auth?.token;
-      if (!token) return next(new Error('Not authenticated'));
+      if (!token) return next(new Error("Not authenticated"));
       const decoded = verifyToken(token);
       socket.user = decoded; // { id, role, email }
       next();
     } catch (err) {
-      next(new Error('Invalid session'));
+      next(new Error("Invalid session"));
     }
   });
 
-  io.on('connection', async (socket) => {
+  io.on("connection", async (socket) => {
     const userId = socket.user.id;
     socket.join(`user:${userId}`);
 
-    const { data: me } = await supabase.from('users').select('full_name').eq('id', userId).single();
+    const { data: me } = await supabase
+      .from("users")
+      .select("full_name")
+      .eq("id", userId)
+      .single();
 
-    await supabase.from('users').update({ last_seen: new Date().toISOString() }).eq('id', userId);
-    io.emit('presence:update', { userId, online: true });
+    await supabase
+      .from("users")
+      .update({ last_seen: new Date().toISOString() })
+      .eq("id", userId);
+    io.emit("presence:update", { userId, online: true });
 
     // ---- Team chat channels ----
-    socket.on('channel:join', (channelId) => socket.join(`channel:${channelId}`));
-    socket.on('channel:leave', (channelId) => socket.leave(`channel:${channelId}`));
+    socket.on("channel:join", (channelId) =>
+      socket.join(`channel:${channelId}`),
+    );
+    socket.on("channel:leave", (channelId) =>
+      socket.leave(`channel:${channelId}`),
+    );
 
-    socket.on('channel:message', async ({ channelId, content, imageUrl, fileUrl, fileName }, ack) => {
-  const { data, error } = await supabase
-    .from('channel_messages')
-    .insert([{ channel_id: channelId, sender_id: userId, content: content || null, image_url: imageUrl || null, file_url: fileUrl || null, file_name: fileName || null }])
-    .select('*, sender:sender_id(id, full_name, avatar_url)')
-    .single();
+    socket.on(
+      "channel:message",
+      async ({ channelId, content, imageUrl, fileUrl, fileName }, ack) => {
+        const { data, error } = await supabase
+          .from("channel_messages")
+          .insert([
+            {
+              channel_id: channelId,
+              sender_id: userId,
+              content: content || null,
+              image_url: imageUrl || null,
+              file_url: fileUrl || null,
+              file_name: fileName || null,
+            },
+          ])
+          .select("*, sender:sender_id(id, full_name, avatar_url)")
+          .single();
 
-      if (error) return ack && ack({ error: error.message });
-      io.to(`channel:${channelId}`).emit('channel:message', data);
-      ack && ack({ data });
+        if (error) return ack && ack({ error: error.message });
+        io.to(`channel:${channelId}`).emit("channel:message", data);
+        ack && ack({ data });
 
-      // Notify everyone who can see this channel (except the sender)
-      const { data: channel } = await supabase.from('chat_channels').select('*').eq('id', channelId).single();
-      if (channel) {
-        let recipientsQuery = supabase.from('users').select('id, department, role').neq('id', userId).eq('status', 'active');
-        const { data: candidates } = await recipientsQuery;
-        const recipients = (candidates || []).filter(
-          (u) => channel.departments.length === 0 || ['admin', 'manager'].includes(u.role) || channel.departments.includes(u.department)
-        );
-        for (const r of recipients) {
-          await notifyUser(io, r.id, {
-            type: 'channel_message',
-            title: `New message in #${channel.name}`,
-            message: `${me?.full_name || 'Someone'}: ${content ? content.slice(0, 80) : '📎 sent an image'}`,
-            related_id: channelId,
-          });
+        // Notify everyone who can see this channel (except the sender)
+        const { data: channel } = await supabase
+          .from("chat_channels")
+          .select("*")
+          .eq("id", channelId)
+          .single();
+        if (channel) {
+          let recipientsQuery = supabase
+            .from("users")
+            .select("id, department, role")
+            .neq("id", userId)
+            .eq("status", "active");
+          const { data: candidates } = await recipientsQuery;
+          const recipients = (candidates || []).filter(
+            (u) =>
+              channel.departments.length === 0 ||
+              ["admin", "manager"].includes(u.role) ||
+              channel.departments.includes(u.department),
+          );
+          for (const r of recipients) {
+            await notifyUser(io, r.id, {
+              type: "channel_message",
+              title: `New message in #${channel.name}`,
+              message: `${me?.full_name || "Someone"}: ${content ? content.slice(0, 80) : "📎 sent an image"}`,
+              related_id: channelId,
+            });
+          }
         }
-      }
-    });
+      },
+    );
 
     // ---- Direct messages ----
-    socket.on('dm:send', async ({ receiverId, content, imageUrl, fileUrl, fileName }, ack) => {
-  const { data, error } = await supabase
-    .from('direct_messages')
-    .insert([{ sender_id: userId, receiver_id: receiverId, content: content || null, image_url: imageUrl || null, file_url: fileUrl || null, file_name: fileName || null, status: 'sent' }])
-    .select()
-    .single();
-      if (error) return ack && ack({ error: error.message });
+    socket.on(
+      "dm:send",
+      async ({ receiverId, content, imageUrl, fileUrl, fileName }, ack) => {
+        const { data, error } = await supabase
+          .from("direct_messages")
+          .insert([
+            {
+              sender_id: userId,
+              receiver_id: receiverId,
+              content: content || null,
+              image_url: imageUrl || null,
+              file_url: fileUrl || null,
+              file_name: fileName || null,
+              status: "sent",
+            },
+          ])
+          .select()
+          .single();
+        if (error) return ack && ack({ error: error.message });
 
-      // If receiver is online, mark delivered immediately
-      const receiverSockets = await io.in(`user:${receiverId}`).fetchSockets();
-      if (receiverSockets.length > 0) {
-        await supabase.from('direct_messages').update({ status: 'delivered' }).eq('id', data.id);
-        data.status = 'delivered';
-      }
+        // If receiver is online, mark delivered immediately
+        const receiverSockets = await io
+          .in(`user:${receiverId}`)
+          .fetchSockets();
+        if (receiverSockets.length > 0) {
+          await supabase
+            .from("direct_messages")
+            .update({ status: "delivered" })
+            .eq("id", data.id);
+          data.status = "delivered";
+        }
 
-      io.to(`user:${receiverId}`).emit('dm:message', data);
-      ack && ack({ data });
+        io.to(`user:${receiverId}`).emit("dm:message", data);
+        ack && ack({ data });
 
-      // Real notification for the receiver — shows in the bell + plays sound
-      await notifyUser(io, receiverId, {
-        type: 'dm',
-        title: `New message from ${me?.full_name || 'a teammate'}`,
-        message: content ? content.slice(0, 80) : '📎 sent an image',
-        related_id: data.id,
-      });
+        // Real notification for the receiver — shows in the bell + plays sound
+        await notifyUser(io, receiverId, {
+          type: "dm",
+          title: `New message from ${me?.full_name || "a teammate"}`,
+          message: content ? content.slice(0, 80) : "📎 sent an image",
+          related_id: data.id,
+        });
+      },
+    );
+
+    socket.on("dm:typing", ({ receiverId, typing }) => {
+      io.to(`user:${receiverId}`).emit("dm:typing", { userId, typing });
     });
 
-    socket.on('dm:typing', ({ receiverId, typing }) => {
-      io.to(`user:${receiverId}`).emit('dm:typing', { userId, typing });
-    });
-
-    socket.on('dm:seen', async ({ otherUserId }) => {
+    socket.on("dm:seen", async ({ otherUserId }) => {
       await supabase
-        .from('direct_messages')
-        .update({ status: 'seen' })
-        .eq('sender_id', otherUserId)
-        .eq('receiver_id', userId)
-        .neq('status', 'seen');
-      io.to(`user:${otherUserId}`).emit('dm:seen', { by: userId });
+        .from("direct_messages")
+        .update({ status: "seen" })
+        .eq("sender_id", otherUserId)
+        .eq("receiver_id", userId)
+        .neq("status", "seen");
+      io.to(`user:${otherUserId}`).emit("dm:seen", { by: userId });
     });
 
-    socket.on('disconnect', async () => {
+    socket.on("channel:message:edit", async ({ messageId, content }) => {
+      const { data } = await supabase
+        .from("channel_messages")
+        .update({ content, edited: true })
+        .eq("id", messageId)
+        .eq("sender_id", userId)
+        .select()
+        .single();
+      if (data)
+        io.to(`channel:${data.channel_id}`).emit(
+          "channel:message:updated",
+          data,
+        );
+    });
+
+    socket.on("channel:message:delete", async ({ messageId }) => {
+      const { data } = await supabase
+        .from("channel_messages")
+        .update({
+          deleted: true,
+          content: null,
+          image_url: null,
+          file_url: null,
+          file_name: null,
+        })
+        .eq("id", messageId)
+        .eq("sender_id", userId)
+        .select()
+        .single();
+      if (data)
+        io.to(`channel:${data.channel_id}`).emit(
+          "channel:message:updated",
+          data,
+        );
+    });
+
+    socket.on(
+      "dm:message:edit",
+      async ({ messageId, content, otherUserId }) => {
+        const { data } = await supabase
+          .from("direct_messages")
+          .update({ content, edited: true })
+          .eq("id", messageId)
+          .eq("sender_id", userId)
+          .select()
+          .single();
+        if (data) {
+          io.to(`user:${otherUserId}`).emit("dm:message:updated", data);
+          io.to(`user:${userId}`).emit("dm:message:updated", data);
+        }
+      },
+    );
+
+    socket.on("dm:message:delete", async ({ messageId, otherUserId }) => {
+      const { data } = await supabase
+        .from("direct_messages")
+        .update({
+          deleted: true,
+          content: null,
+          image_url: null,
+          file_url: null,
+          file_name: null,
+        })
+        .eq("id", messageId)
+        .eq("sender_id", userId)
+        .select()
+        .single();
+      if (data) {
+        io.to(`user:${otherUserId}`).emit("dm:message:updated", data);
+        io.to(`user:${userId}`).emit("dm:message:updated", data);
+      }
+    });
+
+    socket.on("disconnect", async () => {
       const remaining = await io.in(`user:${userId}`).fetchSockets();
       if (remaining.length === 0) {
-        await supabase.from('users').update({ last_seen: new Date().toISOString() }).eq('id', userId);
-        io.emit('presence:update', { userId, online: false });
+        await supabase
+          .from("users")
+          .update({ last_seen: new Date().toISOString() })
+          .eq("id", userId);
+        io.emit("presence:update", { userId, online: false });
       }
     });
   });
