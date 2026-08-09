@@ -1,4 +1,4 @@
-# Business Portal — Dextra Bit
+# Business Portal — Royal Business Solution
 
 A full-stack business management portal: leads, customers, HR (employees, attendance, leave, payroll), tasks, objections, a role/permission-based login system, and a real-time team + direct-message chat with read receipts and image sharing.
 
@@ -54,6 +54,7 @@ npm run dev          # starts the API + Socket.io server on http://localhost:500
 ```
 
 `JWT_SECRET` can be any long random string, e.g. generate one with:
+
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
@@ -88,6 +89,7 @@ Whatever you set as `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` in `backend/.env`
 ## 8. How employee vs admin dashboards connect
 
 Almost every page (Attendance, Leave, Payroll, Leads, Customers, Tasks, Objections, Team Chat) is the **same shared React page and the same database tables** for both admin and employee — the backend automatically scopes what each person sees:
+
 - Admin/Manager: sees everything, with extra columns (assignee, created by) and full CRUD.
 - Employee: sees only their own attendance/leave/payroll/leads/customers/tasks, and can add their own.
 
