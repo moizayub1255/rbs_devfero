@@ -69,12 +69,14 @@ export default function Dashboard() {
           }
           tone="royal"
         />
-        <StatCard
-          icon={Users}
-          label="Team Size"
-          value={loading ? "—" : data.team_size}
-          tone="slate"
-        />
+        {isAdminLike && (
+          <StatCard
+            icon={Users}
+            label="Team Size"
+            value={loading ? "—" : data.team_size}
+            tone="slate"
+          />
+        )}
         <StatCard
           icon={UserCheck}
           label="Present Today"
