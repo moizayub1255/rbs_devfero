@@ -8,8 +8,9 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import Badge from '../components/common/Badge';
 
 const PRIORITIES = ['low', 'medium', 'high'];
-const STATUSES = ['open', 'in_progress', 'resolved'];
-const emptyForm = { customer_name: '', objection: '', type: '', assigned_to: '', priority: 'medium', status: 'open' };
+const STATUSES = ['not_started', 'in_progress', 'resolved'];
+const TYPES = ['Apply for COT', 'Apply for termination', 'Billing disputes', 'Changing supplier details'];
+const emptyForm = { customer_name: '', objection: '', type: TYPES[0], assigned_to: '', priority: 'medium', status: 'not_started' };
 
 export default function Objections() {
   const [rows, setRows] = useState([]);
@@ -20,6 +21,7 @@ export default function Objections() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const load = () => { setLoading(true); objectionsApi.list(search).then(({ data }) => setRows(data)).finally(() => setLoading(false)); };
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [search]);
@@ -27,17 +29,21 @@ export default function Objections() {
 
   const openAdd = () => { setForm(emptyForm); setEditingId(null); setModalOpen(true); };
   const openEdit = (row) => {
-    setForm({ customer_name: row.customer_name || '', objection: row.objection, type: row.type || '', assigned_to: row.assigned_to || '', priority: row.priority, status: row.status });
+    setForm({ customer_name: row.customer_name || '', objection: row.objection, type: row.type || TYPES[0], assigned_to: row.assigned_to || '', priority: row.priority, status: row.status });
     setEditingId(row.id);
     setModalOpen(true);
   };
 
   const submit = async (e) => {
     e.preventDefault();
-    if (editingId) await objectionsApi.update(editingId, form);
-    else await objectionsApi.create(form);
-    setModalOpen(false);
-    load();
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      if (editingId) await objectionsApi.update(editingId, form);
+      else await objectionsApi.create(form);
+      setModalOpen(false);
+      load();
+    } finally { setSubmitting(false); }
   };
 
   const remove = async () => { await objectionsApi.remove(confirmDelete.id); setConfirmDelete(null); load(); };
@@ -68,7 +74,12 @@ export default function Objections() {
         <form onSubmit={submit} className="space-y-4">
           <div><label className="label">Customer Name</label><input className="input" value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></div>
           <div><label className="label">Objection</label><textarea required className="input" rows={2} value={form.objection} onChange={(e) => setForm({ ...form, objection: e.target.value })} /></div>
-          <div><label className="label">Type</label><input className="input" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} /></div>
+          <div>
+            <label className="label">Type</label>
+            <select className="input" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+              {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
           <div>
             <label className="label">Assigned To</label>
             <select className="input" value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}>
@@ -92,7 +103,7 @@ export default function Objections() {
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" className="btn-secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-            <button className="btn-primary">{editingId ? 'Save Changes' : 'Add Objection'}</button>
+            <button disabled={submitting} className="btn-primary">{submitting ? 'Saving…' : (editingId ? 'Save Changes' : 'Add Objection')}</button>
           </div>
         </form>
       </Modal>
