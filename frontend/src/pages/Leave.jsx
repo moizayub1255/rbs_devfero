@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import DataTable from '../components/common/DataTable';
 import Modal from '../components/common/Modal';
 import Badge from '../components/common/Badge';
+import { useSocket } from '../context/SocketContext';
 
 export default function Leave() {
   const { isAdminLike } = useAuth();
@@ -12,9 +13,17 @@ export default function Leave() {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({ start_date: '', end_date: '', reason: '' });
+  const { socket } = useSocket();
 
   const load = () => { setLoading(true); leavesApi.list().then(({ data }) => setRows(data)).finally(() => setLoading(false)); };
   useEffect(load, []);
+
+  useEffect(() => {
+  if (!socket) return;
+  const handler = (n) => { if (n.type === 'leave') load(); };
+  socket.on('notification:new', handler);
+  return () => socket.off('notification:new', handler);
+}, [socket]);
 
   const submit = async (e) => {
     e.preventDefault();
