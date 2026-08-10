@@ -111,4 +111,72 @@ router.get('/groups/:id/messages', async (req, res) => {
   res.json(data);
 });
 
+// GET /api/chat/unread — counts for channels, groups, and DMs
+router.get('/unread', async (req, res) => {
+  const isAdmin = ['admin', 'manager'].includes(req.user.role);
+  const allowedOverride = req.user.permissions?.allowed_channels;
+
+  const { data: allChannels } = await supabase.from('chat_channels').select('*');
+  const visibleChannels = (allChannels || []).filter((c) => {
+    if (isAdmin) return true;
+    if (Array.isArray(allowedOverride) && allowedOverride.length > 0) return allowedOverride.includes(c.key);
+    return c.departments.length === 0 || c.departments.includes(req.user.department);
+  });
+
+  const { data: reads } = await supabase.from('channel_reads').select('channel_id, last_read_at').eq('user_id', req.user.id);
+  const readMap = Object.fromEntries((reads || []).map((r) => [r.channel_id, r.last_read_at]));
+
+  const channelCounts = {};
+  for (const c of visibleChannels) {
+    const since = readMap[c.id] || '1970-01-01';
+    const { count } = await supabase
+      .from('channel_messages')
+      .select('*', { count: 'exact', head: true })
+      .eq('channel_id', c.id)
+      .gt('created_at', since)
+      .neq('sender_id', req.user.id);
+    channelCounts[c.id] = count || 0;
+  }
+
+  const { data: myGroups } = await supabase.from('chat_group_members').select('group_id').eq('user_id', req.user.id);
+  const { data: groupReads } = await supabase.from('group_reads').select('group_id, last_read_at').eq('user_id', req.user.id);
+  const groupReadMap = Object.fromEntries((groupReads || []).map((r) => [r.group_id, r.last_read_at]));
+
+  const groupCounts = {};
+  for (const g of myGroups || []) {
+    const since = groupReadMap[g.group_id] || '1970-01-01';
+    const { count } = await supabase
+      .from('group_messages')
+      .select('*', { count: 'exact', head: true })
+      .eq('group_id', g.group_id)
+      .gt('created_at', since)
+      .neq('sender_id', req.user.id);
+    groupCounts[g.group_id] = count || 0;
+  }
+
+  const { data: unreadDms } = await supabase
+    .from('direct_messages')
+    .select('sender_id')
+    .eq('receiver_id', req.user.id)
+    .neq('status', 'seen');
+  const dmCounts = {};
+  (unreadDms || []).forEach((m) => { dmCounts[m.sender_id] = (dmCounts[m.sender_id] || 0) + 1; });
+
+  res.json({ channels: channelCounts, groups: groupCounts, dms: dmCounts });
+});
+
+// POST /api/chat/channels/:id/read
+router.post('/channels/:id/read', async (req, res) => {
+  await supabase.from('channel_reads').upsert([{ user_id: req.user.id, channel_id: req.params.id, last_read_at: new Date().toISOString() }], { onConflict: 'user_id,channel_id' });
+  res.json({ message: 'ok' });
+});
+
+// POST /api/chat/groups/:id/read
+router.post('/groups/:id/read', async (req, res) => {
+  await supabase.from('group_reads').upsert([{ user_id: req.user.id, group_id: req.params.id, last_read_at: new Date().toISOString() }], { onConflict: 'user_id,group_id' });
+  res.json({ message: 'ok' });
+});
+
+
+
 module.exports = router;

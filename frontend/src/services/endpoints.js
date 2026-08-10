@@ -1,108 +1,111 @@
-import api from './api';
+import api from "./api";
 
 export const authApi = {
-  login: (email, password) => api.post('/auth/login', { email, password }),
-  me: () => api.get('/auth/me'),
+  login: (email, password) => api.post("/auth/login", { email, password }),
+  me: () => api.get("/auth/me"),
 };
 
 export const usersApi = {
-  list: (search) => api.get('/users', { params: { search } }),
-  directory: () => api.get('/users/directory/all'),
-  create: (payload) => api.post('/users', payload),
+  list: (search) => api.get("/users", { params: { search } }),
+  directory: () => api.get("/users/directory/all"),
+  create: (payload) => api.post("/users", payload),
   update: (id, payload) => api.put(`/users/${id}`, payload),
-  updatePermissions: (id, permissions) => api.patch(`/users/${id}/permissions`, { permissions }),
+  updatePermissions: (id, permissions) =>
+    api.patch(`/users/${id}/permissions`, { permissions }),
   updateStatus: (id, status) => api.patch(`/users/${id}/status`, { status }),
   remove: (id) => api.delete(`/users/${id}`),
 };
 
 export const employeesApi = {
-  list: (search) => api.get('/employees', { params: { search } }),
+  list: (search) => api.get("/employees", { params: { search } }),
   get: (id) => api.get(`/employees/${id}`),
-  create: (payload) => api.post('/employees', payload),
+  create: (payload) => api.post("/employees", payload),
   update: (id, payload) => api.put(`/employees/${id}`, payload),
   remove: (id) => api.delete(`/employees/${id}`),
   exportCsvUrl: () => `${api.defaults.baseURL}/employees/export/csv`,
 };
 
 export const attendanceApi = {
-  list: (search) => api.get('/attendance', { params: { search } }),
-  grid: (days = 14) => api.get('/attendance/grid', { params: { days } }),
-  mark: (payload) => api.post('/attendance', payload),
+  list: (search) => api.get("/attendance", { params: { search } }),
+  grid: (days = 14) => api.get("/attendance/grid", { params: { days } }),
+  mark: (payload) => api.post("/attendance", payload),
   update: (id, payload) => api.put(`/attendance/${id}`, payload),
 };
 
 export const leavesApi = {
-  list: () => api.get('/leaves'),
-  request: (payload) => api.post('/leaves', payload),
+  list: () => api.get("/leaves"),
+  request: (payload) => api.post("/leaves", payload),
   setStatus: (id, status) => api.patch(`/leaves/${id}`, { status }),
 };
 
 export const payrollApi = {
-  list: (params) => api.get('/payroll', { params }),
-  create: (payload) => api.post('/payroll', payload),
+  list: (params) => api.get("/payroll", { params }),
+  create: (payload) => api.post("/payroll", payload),
   update: (id, payload) => api.put(`/payroll/${id}`, payload),
-  updateNote: (id, employee_note) => api.patch(`/payroll/${id}/note`, { employee_note }),
+  updateNote: (id, employee_note) =>
+    api.patch(`/payroll/${id}/note`, { employee_note }),
   exportCsvUrl: () => `${api.defaults.baseURL}/payroll/export/csv`,
 };
 
 export const leadsApi = {
-  list: (params) => api.get('/leads', { params }),
-  stats: () => api.get('/leads/stats'),
-  create: (payload) => api.post('/leads', payload),
+  list: (params) => api.get("/leads", { params }),
+  stats: () => api.get("/leads/stats"),
+  create: (payload) => api.post("/leads", payload),
   update: (id, payload) => api.put(`/leads/${id}`, payload),
   remove: (id) => api.delete(`/leads/${id}`),
 };
 
 export const customersApi = {
-  list: (params) => api.get('/customers', { params }),
-  stats: () => api.get('/customers/stats'),
-  create: (payload) => api.post('/customers', payload),
+  list: (params) => api.get("/customers", { params }),
+  stats: () => api.get("/customers/stats"),
+  create: (payload) => api.post("/customers", payload),
   update: (id, payload) => api.put(`/customers/${id}`, payload),
   remove: (id) => api.delete(`/customers/${id}`),
 };
 
 export const tasksApi = {
-  list: (search) => api.get('/tasks', { params: { search } }),
-  create: (payload) => api.post('/tasks', payload),
+  list: (search) => api.get("/tasks", { params: { search } }),
+  create: (payload) => api.post("/tasks", payload),
   update: (id, payload) => api.put(`/tasks/${id}`, payload),
   remove: (id) => api.delete(`/tasks/${id}`),
 };
 
 export const objectionsApi = {
-  list: (search) => api.get('/objections', { params: { search } }),
-  create: (payload) => api.post('/objections', payload),
+  list: (search) => api.get("/objections", { params: { search } }),
+  create: (payload) => api.post("/objections", payload),
   update: (id, payload) => api.put(`/objections/${id}`, payload),
   remove: (id) => api.delete(`/objections/${id}`),
 };
 
 export const chatApi = {
-  channels: () => api.get('/chat/channels'),
+  channels: () => api.get("/chat/channels"),
   channelMessages: (id) => api.get(`/chat/channels/${id}/messages`),
   dmHistory: (userId) => api.get(`/chat/dm/${userId}`),
-  conversations: () => api.get('/chat/conversations'),
-  groups: () => api.get('/chat/groups'),
-groupMessages: (id) => api.get(`/chat/groups/${id}/messages`),
-createGroup: (payload) => api.post('/chat/groups', payload),
-
-
+  conversations: () => api.get("/chat/conversations"),
+  groups: () => api.get("/chat/groups"),
+  groupMessages: (id) => api.get(`/chat/groups/${id}/messages`),
+  createGroup: (payload) => api.post("/chat/groups", payload),
+  unread: () => api.get("/chat/unread"),
+  markChannelRead: (id) => api.post(`/chat/channels/${id}/read`),
+  markGroupRead: (id) => api.post(`/chat/groups/${id}/read`),
 };
 
 export const notificationsApi = {
-  list: () => api.get('/notifications'),
+  list: () => api.get("/notifications"),
   markRead: (id) => api.patch(`/notifications/${id}/read`),
-  markAllRead: () => api.patch('/notifications/read-all'),
+  markAllRead: () => api.patch("/notifications/read-all"),
 };
 
 export const dashboardApi = {
-  summary: () => api.get('/dashboard/summary'),
+  summary: () => api.get("/dashboard/summary"),
 };
 
 export const uploadApi = {
   file: (file) => {
     const form = new FormData();
-    form.append('file', file);
-    return api.post('/upload', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+    form.append("file", file);
+    return api.post("/upload", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
   },
 };
-
-

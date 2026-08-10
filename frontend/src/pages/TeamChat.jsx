@@ -18,17 +18,14 @@ import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 
 export default function TeamChat() {
-  const { user } = useAuth();
+  const { user, isAdminLike } = useAuth();
   const { socket, onlineUsers } = useSocket();
-
-  const isAdminLike =
-    user?.role === "admin" || user?.role === "Admin" || user?.is_admin === true;
-
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [channels, setChannels] = useState([]);
   const [directory, setDirectory] = useState([]);
-  const [activeType, setActiveType] = useState("channel");
+  const [groups, setGroups] = useState([]);
+  const [activeType, setActiveType] = useState("channel"); // 'channel' | 'group' | 'dm'
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
@@ -36,24 +33,23 @@ export default function TeamChat() {
   const [typingUser, setTypingUser] = useState(null);
   const [editingMsg, setEditingMsg] = useState(null);
   const [editText, setEditText] = useState("");
+  const [unread, setUnread] = useState({ channels: {}, groups: {}, dms: {} });
+
+  const [newGroupOpen, setNewGroupOpen] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [newGroupMembers, setNewGroupMembers] = useState([]);
 
   const fileRef = useRef(null);
   const bottomRef = useRef(null);
   const typingTimeout = useRef(null);
 
-  const [groups, setGroups] = useState([]);
-  const [newGroupOpen, setNewGroupOpen] = useState(false);
-  const [newGroupName, setNewGroupName] = useState("");
-  const [newGroupMembers, setNewGroupMembers] = useState([]);
-
+  // ---- Initial load ----
   useEffect(() => {
     if (!user?.id) return;
 
     chatApi.channels().then(({ data }) => {
       setChannels(data);
-
       const dmParam = searchParams.get("dm");
-
       if (dmParam) {
         setActiveType("dm");
         setActiveId(dmParam);
@@ -64,61 +60,70 @@ export default function TeamChat() {
     });
 
     chatApi.groups().then(({ data }) => setGroups(data));
-
     usersApi
       .directory()
       .then(({ data }) => setDirectory(data.filter((u) => u.id !== user.id)));
-  }, [user?.id, searchParams, setSearchParams]);
+    chatApi.unread().then(({ data }) => setUnread(data));
+  }, [user?.id]);
 
   const loadMessages = useCallback(() => {
     if (!activeId) return;
-
-    if (activeType === "channel") {
+    if (activeType === "channel")
       chatApi.channelMessages(activeId).then(({ data }) => setMessages(data));
-    } else if (activeType === "group") {
+    else if (activeType === "group")
       chatApi.groupMessages(activeId).then(({ data }) => setMessages(data));
-    } else {
-      chatApi.dmHistory(activeId).then(({ data }) => setMessages(data));
-    }
+    else chatApi.dmHistory(activeId).then(({ data }) => setMessages(data));
   }, [activeId, activeType]);
-
-  useEffect(() => {
-    if (!socket || !activeId) return;
-
-    if (activeType === "channel") {
-      socket.emit("channel:join", activeId);
-
-      return () => {
-        socket.emit("channel:leave", activeId);
-      };
-    }
-
-    if (activeType === "group") {
-      socket.emit("group:join", activeId);
-
-      return () => {
-        socket.emit("group:leave", activeId);
-      };
-    }
-  }, [socket, activeType, activeId]);
 
   useEffect(() => {
     loadMessages();
   }, [loadMessages]);
-
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({
-      behavior: "smooth",
-    });
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Live socket listeners
+  // Join/leave channel or group room
   useEffect(() => {
-    if (!socket) return;
+    if (!socket || !activeId) return;
+    if (activeType === "channel") {
+      socket.emit("channel:join", activeId);
+      return () => socket.emit("channel:leave", activeId);
+    }
+    if (activeType === "group") {
+      socket.emit("group:join", activeId);
+      return () => socket.emit("group:leave", activeId);
+    }
+  }, [socket, activeType, activeId]);
+
+  // ---- Live listeners ----
+  useEffect(() => {
+    if (!socket || !user?.id) return;
 
     const onChannelMsg = (msg) => {
       if (activeType === "channel" && msg.channel_id === activeId) {
         setMessages((prev) => [...prev, msg]);
+      } else {
+        setUnread((prev) => ({
+          ...prev,
+          channels: {
+            ...prev.channels,
+            [msg.channel_id]: (prev.channels[msg.channel_id] || 0) + 1,
+          },
+        }));
+      }
+    };
+
+    const onGroupMsg = (msg) => {
+      if (activeType === "group" && msg.group_id === activeId) {
+        setMessages((prev) => [...prev, msg]);
+      } else {
+        setUnread((prev) => ({
+          ...prev,
+          groups: {
+            ...prev.groups,
+            [msg.group_id]: (prev.groups[msg.group_id] || 0) + 1,
+          },
+        }));
       }
     };
 
@@ -128,10 +133,15 @@ export default function TeamChat() {
         (msg.sender_id === activeId || msg.receiver_id === activeId)
       ) {
         setMessages((prev) => [...prev, msg]);
-
-        socket.emit("dm:seen", {
-          otherUserId: activeId,
-        });
+        socket.emit("dm:seen", { otherUserId: activeId });
+      } else if (msg.receiver_id === user.id) {
+        setUnread((prev) => ({
+          ...prev,
+          dms: {
+            ...prev.dms,
+            [msg.sender_id]: (prev.dms[msg.sender_id] || 0) + 1,
+          },
+        }));
       }
     };
 
@@ -139,34 +149,29 @@ export default function TeamChat() {
       if (activeType === "dm" && by === activeId) {
         setMessages((prev) =>
           prev.map((m) =>
-            m.sender_id === user.id
-              ? {
-                  ...m,
-                  status: "seen",
-                }
-              : m,
+            m.sender_id === user.id ? { ...m, status: "seen" } : m,
           ),
         );
       }
     };
 
     const onTyping = ({ userId, typing }) => {
-      if (activeType === "dm" && userId === activeId) {
+      if (activeType === "dm" && userId === activeId)
         setTypingUser(typing ? userId : null);
-      }
     };
 
     const onChannelUpdated = (msg) => {
       if (activeType === "channel" && msg.channel_id === activeId) {
         setMessages((prev) =>
-          prev.map((m) =>
-            m.id === msg.id
-              ? {
-                  ...m,
-                  ...msg,
-                }
-              : m,
-          ),
+          prev.map((m) => (m.id === msg.id ? { ...m, ...msg } : m)),
+        );
+      }
+    };
+
+    const onGroupUpdated = (msg) => {
+      if (activeType === "group" && msg.group_id === activeId) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === msg.id ? { ...m, ...msg } : m)),
         );
       }
     };
@@ -174,70 +179,69 @@ export default function TeamChat() {
     const onDmUpdated = (msg) => {
       if (activeType === "dm") {
         setMessages((prev) =>
-          prev.map((m) =>
-            m.id === msg.id
-              ? {
-                  ...m,
-                  ...msg,
-                }
-              : m,
-          ),
+          prev.map((m) => (m.id === msg.id ? { ...m, ...msg } : m)),
         );
       }
     };
 
-    const onGroupMsg = (msg) => {
-      if (activeType === "group" && msg.group_id === activeId) {
-        setMessages((prev) => [...prev, msg]);
-      }
-    };
-
-    socket.on("group:message", onGroupMsg);
     socket.on("channel:message", onChannelMsg);
+    socket.on("group:message", onGroupMsg);
     socket.on("dm:message", onDmMsg);
     socket.on("dm:seen", onSeen);
     socket.on("dm:typing", onTyping);
     socket.on("channel:message:updated", onChannelUpdated);
+    socket.on("group:message:updated", onGroupUpdated);
     socket.on("dm:message:updated", onDmUpdated);
 
     return () => {
       socket.off("channel:message", onChannelMsg);
+      socket.off("group:message", onGroupMsg);
       socket.off("dm:message", onDmMsg);
       socket.off("dm:seen", onSeen);
       socket.off("dm:typing", onTyping);
       socket.off("channel:message:updated", onChannelUpdated);
+      socket.off("group:message:updated", onGroupUpdated);
       socket.off("dm:message:updated", onDmUpdated);
-      socket.off("group:message", onGroupMsg);
     };
-  }, [socket, activeType, activeId, user.id]);
+  }, [socket, activeType, activeId, user?.id]);
 
+  // ---- Open a thread (clears its unread badge) ----
   const openChannel = (id) => {
     setActiveType("channel");
     setActiveId(id);
     setSearchParams({});
-  };
-
-  const openDm = (id) => {
-    setActiveType("dm");
-    setActiveId(id);
-    setSearchParams({
-      dm: id,
-    });
+    chatApi
+      .markChannelRead(id)
+      .then(() =>
+        setUnread((prev) => ({
+          ...prev,
+          channels: { ...prev.channels, [id]: 0 },
+        })),
+      );
   };
 
   const openGroup = (id) => {
     setActiveType("group");
     setActiveId(id);
     setSearchParams({});
+    chatApi
+      .markGroupRead(id)
+      .then(() =>
+        setUnread((prev) => ({ ...prev, groups: { ...prev.groups, [id]: 0 } })),
+      );
+  };
+
+  const openDm = (id) => {
+    setActiveType("dm");
+    setActiveId(id);
+    setSearchParams({ dm: id });
+    // dmHistory() already marks incoming messages as seen server-side
+    setUnread((prev) => ({ ...prev, dms: { ...prev.dms, [id]: 0 } }));
   };
 
   const send = async (attachment = {}) => {
     const { imageUrl = null, fileUrl = null, fileName = null } = attachment;
-
-    if (!text.trim() && !imageUrl && !fileUrl) {
-      return;
-    }
-
+    if (!text.trim() && !imageUrl && !fileUrl) return;
     if (!socket || !activeId) return;
 
     if (activeType === "channel") {
@@ -267,13 +271,10 @@ export default function TeamChat() {
           fileName,
         },
         ({ data }) => {
-          if (data) {
-            setMessages((prev) => [...prev, data]);
-          }
+          if (data) setMessages((prev) => [...prev, data]);
         },
       );
     }
-
     setText("");
   };
 
@@ -283,71 +284,48 @@ export default function TeamChat() {
   };
 
   const saveEdit = () => {
-    if (!editingMsg || !editText.trim() || !socket) {
-      return;
-    }
-
-    if (activeType === "channel") {
+    if (!editingMsg || !editText.trim() || !socket) return;
+    if (activeType === "channel")
       socket.emit("channel:message:edit", {
         messageId: editingMsg,
         content: editText.trim(),
       });
-    } else if (activeType === "group") {
+    else if (activeType === "group")
       socket.emit("group:message:edit", {
         messageId: editingMsg,
         content: editText.trim(),
       });
-    } else {
+    else
       socket.emit("dm:message:edit", {
         messageId: editingMsg,
         content: editText.trim(),
         otherUserId: activeId,
       });
-    }
-
     setEditingMsg(null);
     setEditText("");
   };
 
   const deleteMsg = (m) => {
     if (!socket) return;
-
-    if (activeType === "channel") {
-      socket.emit("channel:message:delete", {
-        messageId: m.id,
-      });
-    } else if (activeType === "group") {
-      socket.emit("group:message:delete", {
-        messageId: m.id,
-      });
-    } else {
+    if (activeType === "channel")
+      socket.emit("channel:message:delete", { messageId: m.id });
+    else if (activeType === "group")
+      socket.emit("group:message:delete", { messageId: m.id });
+    else
       socket.emit("dm:message:delete", {
         messageId: m.id,
         otherUserId: activeId,
       });
-    }
   };
 
   const onPickFile = async (e) => {
     const file = e.target.files?.[0];
-
     if (!file) return;
-
     setUploading(true);
-
     try {
       const { data } = await uploadApi.file(file);
-
-      if (file.type.startsWith("image/")) {
-        await send({
-          imageUrl: data.url,
-        });
-      } else {
-        await send({
-          fileUrl: data.url,
-          fileName: file.name,
-        });
-      }
+      if (file.type.startsWith("image/")) await send({ imageUrl: data.url });
+      else await send({ fileUrl: data.url, fileName: file.name });
     } catch (error) {
       console.error("File upload failed:", error);
     } finally {
@@ -358,30 +336,17 @@ export default function TeamChat() {
 
   const onTypingChange = (val) => {
     setText(val);
-
-    if (activeType !== "dm" || !socket || !activeId) {
-      return;
-    }
-
-    socket.emit("dm:typing", {
-      receiverId: activeId,
-      typing: true,
-    });
-
+    if (activeType !== "dm" || !socket || !activeId) return;
+    socket.emit("dm:typing", { receiverId: activeId, typing: true });
     clearTimeout(typingTimeout.current);
-
-    typingTimeout.current = setTimeout(() => {
-      socket.emit("dm:typing", {
-        receiverId: activeId,
-        typing: false,
-      });
-    }, 1200);
+    typingTimeout.current = setTimeout(
+      () => socket.emit("dm:typing", { receiverId: activeId, typing: false }),
+      1200,
+    );
   };
 
   const activeChannel = channels.find((c) => c.id === activeId);
-
   const activeDmUser = directory.find((u) => u.id === activeId);
-
   const activeGroup = groups.find((g) => g.id === activeId);
 
   return (
@@ -390,7 +355,6 @@ export default function TeamChat() {
       <div className="card p-3 flex flex-col overflow-hidden">
         <p className="sidebar-section-title !px-1 flex items-center justify-between">
           <span>Groups</span>
-
           {(user?.department === "Management" || isAdminLike) && (
             <button
               type="button"
@@ -401,66 +365,72 @@ export default function TeamChat() {
             </button>
           )}
         </p>
-
         <div className="space-y-0.5 mb-3">
           {groups.map((g) => (
             <button
               key={g.id}
               type="button"
               onClick={() => openGroup(g.id)}
-              className={`sidebar-link w-full ${
-                activeType === "group" && activeId === g.id ? "active" : ""
-              }`}
+              className={`sidebar-link w-full justify-between ${activeType === "group" && activeId === g.id ? "active" : ""}`}
             >
-              <Hash size={15} />
-              {g.name}
+              <span className="flex items-center gap-2 min-w-0">
+                <Hash size={15} /> <span className="truncate">{g.name}</span>
+              </span>
+              {unread.groups?.[g.id] > 0 && (
+                <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-royal-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  {unread.groups[g.id]}
+                </span>
+              )}
             </button>
           ))}
         </div>
 
         <p className="sidebar-section-title !px-1">Channels</p>
-
         <div className="space-y-0.5 mb-3">
           {channels.map((c) => (
             <button
               key={c.id}
               type="button"
               onClick={() => openChannel(c.id)}
-              className={`sidebar-link w-full ${
-                activeType === "channel" && activeId === c.id ? "active" : ""
-              }`}
+              className={`sidebar-link w-full justify-between ${activeType === "channel" && activeId === c.id ? "active" : ""}`}
             >
-              <Hash size={15} />
-              {c.name}
+              <span className="flex items-center gap-2 min-w-0">
+                <Hash size={15} /> <span className="truncate">{c.name}</span>
+              </span>
+              {unread.channels?.[c.id] > 0 && (
+                <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-royal-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  {unread.channels[c.id]}
+                </span>
+              )}
             </button>
           ))}
         </div>
 
         <p className="sidebar-section-title !px-1">Direct Messages</p>
-
         <div className="space-y-0.5 overflow-y-auto flex-1">
           {directory.map((u) => (
             <button
               key={u.id}
               type="button"
               onClick={() => openDm(u.id)}
-              className={`sidebar-link w-full justify-between ${
-                activeType === "dm" && activeId === u.id ? "active" : ""
-              }`}
+              className={`sidebar-link w-full justify-between ${activeType === "dm" && activeId === u.id ? "active" : ""}`}
             >
               <span className="flex items-center gap-2 min-w-0">
                 <span className="relative shrink-0">
                   <span className="h-6 w-6 rounded-full bg-royal-600/10 text-royal-600 dark:text-royal-300 flex items-center justify-center text-[11px] font-semibold">
                     {u.full_name?.[0]?.toUpperCase()}
                   </span>
-
                   {onlineUsers.has(u.id) && (
                     <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 border border-white dark:border-surface-darkAlt" />
                   )}
                 </span>
-
                 <span className="truncate">{u.full_name}</span>
               </span>
+              {unread.dms?.[u.id] > 0 && (
+                <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-royal-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  {unread.dms[u.id]}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -472,7 +442,6 @@ export default function TeamChat() {
           {activeType === "channel" ? (
             <>
               <Hash size={16} className="text-royal-500" />
-
               <p className="font-semibold text-slate-800 dark:text-slate-100">
                 {activeChannel?.name || "—"}
               </p>
@@ -480,7 +449,6 @@ export default function TeamChat() {
           ) : activeType === "group" ? (
             <>
               <Hash size={16} className="text-royal-500" />
-
               <p className="font-semibold text-slate-800 dark:text-slate-100">
                 {activeGroup?.name || "—"}
               </p>
@@ -496,11 +464,9 @@ export default function TeamChat() {
                     : "text-slate-300"
                 }
               />
-
               <p className="font-semibold text-slate-800 dark:text-slate-100">
                 {activeDmUser?.full_name || "—"}
               </p>
-
               {typingUser === activeId && (
                 <span className="text-xs text-slate-400 ml-1">typing…</span>
               )}
@@ -511,13 +477,10 @@ export default function TeamChat() {
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
           {messages.map((m) => {
             const mine = m.sender_id === user.id;
-
             return (
               <div
                 key={m.id}
-                className={`group flex ${
-                  mine ? "justify-end" : "justify-start"
-                }`}
+                className={`group flex ${mine ? "justify-end" : "justify-start"}`}
               >
                 {mine && !m.deleted && (
                   <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 mr-1.5 transition-opacity self-center">
@@ -530,7 +493,6 @@ export default function TeamChat() {
                         <Pencil size={13} />
                       </button>
                     )}
-
                     <button
                       type="button"
                       onClick={() => deleteMsg(m)}
@@ -540,19 +502,15 @@ export default function TeamChat() {
                     </button>
                   </div>
                 )}
-
                 <div
-                  className={`max-w-[70%] rounded-2xl px-3.5 py-2.5 ${
-                    mine
-                      ? "bg-royal-600 text-white rounded-br-sm"
-                      : "bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 rounded-bl-sm"
-                  }`}
+                  className={`max-w-[70%] rounded-2xl px-3.5 py-2.5 ${mine ? "bg-royal-600 text-white rounded-br-sm" : "bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 rounded-bl-sm"}`}
                 >
-                  {activeType === "channel" && !mine && (
-                    <p className="text-[11px] font-semibold text-royal-500 mb-0.5">
-                      {m.sender?.full_name}
-                    </p>
-                  )}
+                  {(activeType === "channel" || activeType === "group") &&
+                    !mine && (
+                      <p className="text-[11px] font-semibold text-royal-500 mb-0.5">
+                        {m.sender?.full_name}
+                      </p>
+                    )}
 
                   {m.deleted ? (
                     <p className="text-sm italic opacity-70">
@@ -565,10 +523,7 @@ export default function TeamChat() {
                         value={editText}
                         onChange={(e) => setEditText(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            saveEdit();
-                          }
-
+                          if (e.key === "Enter") saveEdit();
                           if (e.key === "Escape") {
                             setEditingMsg(null);
                             setEditText("");
@@ -576,7 +531,6 @@ export default function TeamChat() {
                         }}
                         autoFocus
                       />
-
                       <button
                         type="button"
                         onClick={saveEdit}
@@ -584,7 +538,6 @@ export default function TeamChat() {
                       >
                         <Check size={14} />
                       </button>
-
                       <button
                         type="button"
                         onClick={() => {
@@ -605,7 +558,6 @@ export default function TeamChat() {
                           className="rounded-lg mb-1.5 max-h-56 object-cover"
                         />
                       )}
-
                       {m.file_url && (
                         <a
                           href={m.file_url}
@@ -613,12 +565,10 @@ export default function TeamChat() {
                           rel="noreferrer"
                           className="flex items-center gap-2 mb-1.5 bg-black/10 dark:bg-white/10 rounded-lg px-3 py-2 text-sm underline"
                         >
-                          <FileText size={16} />
-
+                          <FileText size={16} />{" "}
                           {m.file_name || "Download file"}
                         </a>
                       )}
-
                       {m.content && (
                         <p className="text-sm whitespace-pre-wrap break-words">
                           {m.content}
@@ -628,20 +578,14 @@ export default function TeamChat() {
                   )}
 
                   <div
-                    className={`flex items-center gap-1 mt-1 ${
-                      mine
-                        ? "justify-end text-white/70"
-                        : "justify-start text-slate-400"
-                    }`}
+                    className={`flex items-center gap-1 mt-1 ${mine ? "justify-end text-white/70" : "justify-start text-slate-400"}`}
                   >
                     {m.edited && !m.deleted && (
                       <span className="text-[10px] italic">edited</span>
                     )}
-
                     <span className="text-[10px]">
                       {format(new Date(m.created_at), "h:mm a")}
                     </span>
-
                     {mine &&
                       activeType === "dm" &&
                       !m.deleted &&
@@ -657,13 +601,11 @@ export default function TeamChat() {
               </div>
             );
           })}
-
           <div ref={bottomRef} />
         </div>
 
         <div className="p-3 border-t border-slate-100 dark:border-white/5 flex items-center gap-2 shrink-0">
           <input ref={fileRef} type="file" hidden onChange={onPickFile} />
-
           <button
             type="button"
             className="btn-ghost !p-2.5"
@@ -672,19 +614,15 @@ export default function TeamChat() {
           >
             <ImageIcon size={18} />
           </button>
-
           <input
             className="input flex-1"
             placeholder="Type a message…"
             value={text}
             onChange={(e) => onTypingChange(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                send();
-              }
+              if (e.key === "Enter") send();
             }}
           />
-
           <button
             type="button"
             className="btn-primary !px-3.5"
@@ -700,9 +638,7 @@ export default function TeamChat() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) {
-              setNewGroupOpen(false);
-            }
+            if (e.target === e.currentTarget) setNewGroupOpen(false);
           }}
         >
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-surface-darkAlt p-5 shadow-xl">
@@ -710,7 +646,6 @@ export default function TeamChat() {
               <h2 className="font-semibold text-slate-800 dark:text-slate-100">
                 Create Group
               </h2>
-
               <button
                 type="button"
                 onClick={() => setNewGroupOpen(false)}
@@ -720,11 +655,9 @@ export default function TeamChat() {
                 <XIcon size={17} />
               </button>
             </div>
-
             <div className="space-y-4">
               <div>
                 <label className="label">Group Name</label>
-
                 <input
                   className="input"
                   value={newGroupName}
@@ -732,10 +665,8 @@ export default function TeamChat() {
                   placeholder="Enter group name"
                 />
               </div>
-
               <div>
                 <label className="label">Members</label>
-
                 <div className="max-h-48 overflow-y-auto space-y-1 border border-slate-200 dark:border-white/10 rounded-xl p-2">
                   {directory.map((u) => (
                     <label
@@ -754,13 +685,11 @@ export default function TeamChat() {
                           )
                         }
                       />
-
                       {u.full_name}
                     </label>
                   ))}
                 </div>
               </div>
-
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -769,7 +698,6 @@ export default function TeamChat() {
                 >
                   Cancel
                 </button>
-
                 <button
                   type="button"
                   className="btn-primary"
@@ -780,9 +708,7 @@ export default function TeamChat() {
                         name: newGroupName.trim(),
                         member_ids: newGroupMembers,
                       });
-
                       setGroups((prev) => [...prev, data]);
-
                       setNewGroupOpen(false);
                       setNewGroupName("");
                       setNewGroupMembers([]);
