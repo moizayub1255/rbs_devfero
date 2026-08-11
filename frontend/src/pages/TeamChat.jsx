@@ -82,18 +82,18 @@ export default function TeamChat() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Join/leave channel or group room
+  // Join every visible channel and group room so unread counts update in real-time
   useEffect(() => {
-    if (!socket || !activeId) return;
-    if (activeType === "channel") {
-      socket.emit("channel:join", activeId);
-      return () => socket.emit("channel:leave", activeId);
-    }
-    if (activeType === "group") {
-      socket.emit("group:join", activeId);
-      return () => socket.emit("group:leave", activeId);
-    }
-  }, [socket, activeType, activeId]);
+    if (!socket) return;
+    channels.forEach((c) => socket.emit("channel:join", c.id));
+    return () => channels.forEach((c) => socket.emit("channel:leave", c.id));
+  }, [socket, channels]);
+
+  useEffect(() => {
+    if (!socket) return;
+    groups.forEach((g) => socket.emit("group:join", g.id));
+    return () => groups.forEach((g) => socket.emit("group:leave", g.id));
+  }, [socket, groups]);
 
   // ---- Live listeners ----
   useEffect(() => {
@@ -210,14 +210,12 @@ export default function TeamChat() {
     setActiveType("channel");
     setActiveId(id);
     setSearchParams({});
-    chatApi
-      .markChannelRead(id)
-      .then(() =>
-        setUnread((prev) => ({
-          ...prev,
-          channels: { ...prev.channels, [id]: 0 },
-        })),
-      );
+    chatApi.markChannelRead(id).then(() =>
+      setUnread((prev) => ({
+        ...prev,
+        channels: { ...prev.channels, [id]: 0 },
+      })),
+    );
   };
 
   const openGroup = (id) => {
