@@ -484,7 +484,9 @@ export default function TeamChat() {
             const mine = m.sender_id === user.id;
             const messageDate = new Date(m.created_at);
             const previousMessage = messages[index - 1];
-            const previousDate = previousMessage ? new Date(previousMessage.created_at) : null;
+            const previousDate = previousMessage
+              ? new Date(previousMessage.created_at)
+              : null;
             const label = getMessageDateLabel(messageDate, previousDate);
 
             if (label) {
@@ -618,7 +620,7 @@ export default function TeamChat() {
                       ))}
                   </div>
                 </div>
-              </div>
+              </div>,
             );
             return acc;
           }, [])}
