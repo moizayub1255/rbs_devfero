@@ -76,6 +76,7 @@ create table if not exists leaves (
   id uuid primary key default gen_random_uuid(),
   employee_id uuid not null references employees(id) on delete cascade,
   requested_by uuid references users(id),
+  leave_type text not null default 'annual' check (leave_type in ('annual','sick','casual','unpaid')),
   start_date date not null,
   end_date date not null,
   reason text,
