@@ -12,7 +12,7 @@ import {
   Trash2,
   X as XIcon,
 } from "lucide-react";
-import { format } from "date-fns";
+import { format, isSameDay, isToday, isYesterday } from "date-fns";
 import { chatApi, usersApi, uploadApi } from "../services/endpoints";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
@@ -347,6 +347,13 @@ export default function TeamChat() {
   const activeDmUser = directory.find((u) => u.id === activeId);
   const activeGroup = groups.find((g) => g.id === activeId);
 
+  const getMessageDateLabel = (messageDate, previousDate) => {
+    if (previousDate && isSameDay(messageDate, previousDate)) return null;
+    if (isToday(messageDate)) return "Today";
+    if (isYesterday(messageDate)) return "Yesterday";
+    return format(messageDate, "MMM d, yyyy");
+  };
+
   return (
     <div className="grid lg:grid-cols-[280px_1fr] gap-4 h-[calc(100vh-8.5rem)]">
       {/* Sidebar */}
@@ -473,9 +480,24 @@ export default function TeamChat() {
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-          {messages.map((m) => {
+          {messages.reduce((acc, m, index) => {
             const mine = m.sender_id === user.id;
-            return (
+            const messageDate = new Date(m.created_at);
+            const previousMessage = messages[index - 1];
+            const previousDate = previousMessage ? new Date(previousMessage.created_at) : null;
+            const label = getMessageDateLabel(messageDate, previousDate);
+
+            if (label) {
+              acc.push(
+                <div key={`${m.id}-label`} className="flex justify-center">
+                  <span className="rounded-full bg-slate-100 dark:bg-white/10 px-3 py-1 text-xs font-semibold text-slate-500">
+                    {label}
+                  </span>
+                </div>,
+              );
+            }
+
+            acc.push(
               <div
                 key={m.id}
                 className={`group flex ${mine ? "justify-end" : "justify-start"}`}
@@ -598,7 +620,8 @@ export default function TeamChat() {
                 </div>
               </div>
             );
-          })}
+            return acc;
+          }, [])}
           <div ref={bottomRef} />
         </div>
 
