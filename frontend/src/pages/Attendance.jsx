@@ -8,6 +8,7 @@ import DataTable from "../components/common/DataTable";
 import Toolbar from "../components/common/Toolbar";
 import Modal from "../components/common/Modal";
 import Badge from "../components/common/Badge";
+import titleCase from "../utils/titleCase";
 
 const STATUS_LETTER = { present: "P", late: "L", absent: "A", onleave: "OL" };
 const STATUSES = ["present", "late", "absent", "onleave"];
@@ -270,7 +271,7 @@ export default function Attendance() {
             >
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {titleCase(s)}
                 </option>
               ))}
             </select>

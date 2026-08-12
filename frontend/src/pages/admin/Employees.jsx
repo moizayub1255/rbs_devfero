@@ -5,6 +5,7 @@ import Toolbar from "../../components/common/Toolbar";
 import Modal from "../../components/common/Modal";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Badge from "../../components/common/Badge";
+import titleCase from "../../utils/titleCase";
 import { Pencil, Trash2 } from "lucide-react";
 import { downloadCsv } from "../../utils/downloadCsv";
 import { useNotifications } from "../../context/NotificationContext";
@@ -231,7 +232,7 @@ export default function Employees() {
             >
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {titleCase(s)}
                 </option>
               ))}
             </select>

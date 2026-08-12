@@ -10,6 +10,7 @@ import Modal from "../components/common/Modal";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import Badge from "../components/common/Badge";
 import StatCard from "../components/common/StatCard";
+import titleCase from "../utils/titleCase";
 
 const FUELS = [
   ["electric_only", "Electric Only"],
@@ -28,7 +29,7 @@ const STAGES = [
   "no_stage",
   "sale_done",
 ];
-const stageLabel = (s) => s.replace(/_/g, " ").toUpperCase();
+const stageLabel = (s) => titleCase(s);
 
 const emptyForm = {
   name: "",
@@ -417,7 +418,7 @@ export default function Leads() {
             />
           </div>
           <div>
-            <label className="label">Monthly Value ($)</label>
+            <label className="label">Monthly Value (€)</label>
             <input
               type="number"
               className="input"
@@ -556,7 +557,7 @@ export default function Leads() {
               <Info label="Supplier" value={detail.supplier} />
               <Info
                 label="Monthly Value"
-                value={`$${detail.monthly_value || 0}`}
+                value={`€${detail.monthly_value || 0}`}
               />
               <Info label="Date" value={detail.date} />
               <Info label="Notes" value={detail.notes} />

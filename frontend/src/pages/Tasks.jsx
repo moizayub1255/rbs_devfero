@@ -9,6 +9,7 @@ import Toolbar from "../components/common/Toolbar";
 import Modal from "../components/common/Modal";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import Badge from "../components/common/Badge";
+import titleCase from "../utils/titleCase";
 
 const TEAMS = ["Sales", "Objections", "Management"];
 const PRIORITIES = ["low", "medium", "high"];
@@ -296,7 +297,7 @@ export default function Tasks() {
             >
               {PRIORITIES.map((p) => (
                 <option key={p} value={p}>
-                  {p}
+                  {titleCase(p)}
                 </option>
               ))}
             </select>
@@ -310,7 +311,7 @@ export default function Tasks() {
             >
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {s.replace(/_/g, " ")}
+                  {titleCase(s)}
                 </option>
               ))}
             </select>

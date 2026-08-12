@@ -8,6 +8,7 @@ import Toolbar from "../../components/common/Toolbar";
 import Modal from "../../components/common/Modal";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Badge from "../../components/common/Badge";
+import titleCase from "../../utils/titleCase";
 
 const ROLES = ["admin", "manager", "employee"];
 const DEPARTMENTS = ["HR", "Sales", "Objections", "Management", "General"];
@@ -329,8 +330,8 @@ export default function ManageLogins() {
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
               >
                 {ROLES.map((r) => (
-                  <option key={r} value={r} className="capitalize">
-                    {r}
+                  <option key={r} value={r}>
+                    {titleCase(r)}
                   </option>
                 ))}
               </select>

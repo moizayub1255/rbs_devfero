@@ -8,6 +8,7 @@ import Toolbar from "../components/common/Toolbar";
 import Modal from "../components/common/Modal";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import Badge from "../components/common/Badge";
+import titleCase from "../utils/titleCase";
 
 const PRIORITIES = ["low", "medium", "high"];
 const STATUSES = ["not_started", "in_progress", "resolved"];
@@ -245,7 +246,7 @@ export default function Objections() {
               >
                 {PRIORITIES.map((p) => (
                   <option key={p} value={p}>
-                    {p}
+                    {titleCase(p)}
                   </option>
                 ))}
               </select>
@@ -259,7 +260,7 @@ export default function Objections() {
               >
                 {STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {s.replace(/_/g, " ")}
+                    {titleCase(s)}
                   </option>
                 ))}
               </select>
