@@ -90,12 +90,19 @@ create table if not exists leaves (
 create table if not exists payroll (
   id uuid primary key default gen_random_uuid(),
   employee_id uuid not null references employees(id) on delete cascade,
-  month text not null, -- e.g. '2026-07'
+  month text not null, -- payroll month e.g. '2026-07'
+  period_start date,
+  period_end date,
+  transfer_date date,
   base numeric(12,2) not null default 0,
   bonus numeric(12,2) not null default 0,
+  commission numeric(12,2) not null default 0,
+  commission_month text, -- month when commission was earned, can be paid in next payroll month
   deduction numeric(12,2) not null default 0,
-  net_pay numeric(12,2) generated always as (base + bonus - deduction) stored,
-  status text not null default 'pending' check (status in ('pending','paid')),
+  net_pay numeric(12,2) generated always as (base + bonus + commission - deduction) stored,
+  status text not null default 'pending' check (status in ('pending','hold','paid')),
+  admin_note text,
+  employee_note text,
   created_at timestamptz not null default now(),
   unique (employee_id, month)
 );
