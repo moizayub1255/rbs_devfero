@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { attendanceApi, employeesApi } from "../services/endpoints";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
+import { downloadCsv } from "../utils/downloadCsv";
 import DataTable from "../components/common/DataTable";
 import Toolbar from "../components/common/Toolbar";
 import Modal from "../components/common/Modal";
@@ -17,6 +18,10 @@ export default function Attendance() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [startDate, setStartDate] = useState(
+    format(new Date(new Date().setDate(1)), "yyyy-MM-dd"),
+  );
+  const [endDate, setEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [employees, setEmployees] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [grid, setGrid] = useState(null);
@@ -32,7 +37,7 @@ export default function Attendance() {
   const load = () => {
     setLoading(true);
     attendanceApi
-      .list(search)
+      .list({ search, start_date: startDate, end_date: endDate })
       .then(({ data }) => setRows(data))
       .finally(() => setLoading(false));
   };
@@ -42,7 +47,7 @@ export default function Attendance() {
   useEffect(() => {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
-  }, [search]);
+  }, [search, startDate, endDate]);
   useEffect(() => {
     loadGrid();
     if (isAdminLike) employeesApi.list().then(({ data }) => setEmployees(data));
@@ -101,14 +106,48 @@ export default function Attendance() {
         .slice(-14)
     : [];
 
+  const downloadReport = () => {
+    const url = attendanceApi.exportCsvUrl({
+      search,
+      start_date: startDate,
+      end_date: endDate,
+    });
+    downloadCsv(url, "attendance-report.csv");
+  };
+
+  const filters = (
+    <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,200px)_minmax(0,200px)] gap-2">
+      <div>
+        <label className="label">Start Date</label>
+        <input
+          type="date"
+          className="input"
+          value={startDate}
+          onChange={(e) => setStartDate(e.target.value)}
+        />
+      </div>
+      <div>
+        <label className="label">End Date</label>
+        <input
+          type="date"
+          className="input"
+          value={endDate}
+          onChange={(e) => setEndDate(e.target.value)}
+        />
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <Toolbar
         search={search}
         onSearchChange={setSearch}
         placeholder="Search by employee…"
+        filters={filters}
         onAdd={openMark}
         addLabel="Mark Attendance"
+        onExport={downloadReport}
       />
       <DataTable
         columns={columns}

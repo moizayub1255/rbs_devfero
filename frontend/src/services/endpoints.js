@@ -26,10 +26,16 @@ export const employeesApi = {
 };
 
 export const attendanceApi = {
-  list: (search) => api.get("/attendance", { params: { search } }),
+  list: (params = {}) => api.get("/attendance", { params }),
   grid: (days = 14) => api.get("/attendance/grid", { params: { days } }),
   mark: (payload) => api.post("/attendance", payload),
   update: (id, payload) => api.put(`/attendance/${id}`, payload),
+  exportCsvUrl: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, value]) => value),
+    ).toString();
+    return `/attendance/export/csv${query ? `?${query}` : ""}`;
+  },
 };
 
 export const leavesApi = {
