@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Building2, Pencil, Trash2 } from "lucide-react";
 import { customersApi, usersApi } from "../services/endpoints";
 import { useAuth } from "../context/AuthContext";
+import { useNotifications } from "../context/NotificationContext";
+import { getErrorMessage } from "../utils/apiError";
 import DataTable from "../components/common/DataTable";
 import Toolbar from "../components/common/Toolbar";
 import Modal from "../components/common/Modal";
@@ -26,6 +28,7 @@ const emptyForm = {
 
 export default function Customers() {
   const { isAdminLike, user } = useAuth();
+  const { pushToast } = useNotifications();
   const [rows, setRows] = useState([]);
   const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(true);
@@ -68,18 +71,55 @@ export default function Customers() {
 
   const submit = async (e) => {
     e.preventDefault();
-    const payload = { ...form, monthly_value: Number(form.monthly_value) || 0 };
-    if (editingId) await customersApi.update(editingId, payload);
-    else await customersApi.create(payload);
-    setModalOpen(false);
-    load();
+    try {
+      const payload = {
+        ...form,
+        monthly_value: Number(form.monthly_value) || 0,
+      };
+      if (editingId) {
+        await customersApi.update(editingId, payload);
+        pushToast({
+          title: "Customer Updated",
+          message: "Customer details saved successfully.",
+          tone: "success",
+        });
+      } else {
+        await customersApi.create(payload);
+        pushToast({
+          title: "Customer Created",
+          message: "New customer added successfully.",
+          tone: "success",
+        });
+      }
+      setModalOpen(false);
+      load();
+    } catch (err) {
+      pushToast({
+        title: "Customer Error",
+        message: getErrorMessage(err),
+        tone: "danger",
+      });
+    }
   };
 
   const remove = async () => {
-    await customersApi.remove(confirmDelete.id);
-    setConfirmDelete(null);
-    setDetail(null);
-    load();
+    try {
+      await customersApi.remove(confirmDelete.id);
+      pushToast({
+        title: "Customer Deleted",
+        message: "Customer removed successfully.",
+        tone: "success",
+      });
+      setConfirmDelete(null);
+      setDetail(null);
+      load();
+    } catch (err) {
+      pushToast({
+        title: "Delete Error",
+        message: getErrorMessage(err),
+        tone: "danger",
+      });
+    }
   };
 
   const columns = [

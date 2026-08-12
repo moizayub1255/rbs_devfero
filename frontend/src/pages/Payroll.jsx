@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Pencil, Download, StickyNote } from "lucide-react";
 import { payrollApi, employeesApi } from "../services/endpoints";
 import { useAuth } from "../context/AuthContext";
+import { useNotifications } from "../context/NotificationContext";
+import { getErrorMessage } from "../utils/apiError";
 import { downloadCsv } from "../utils/downloadCsv";
 import DataTable from "../components/common/DataTable";
 import Toolbar from "../components/common/Toolbar";
@@ -36,6 +38,7 @@ const formatDate = (value) => {
 
 export default function Payroll() {
   const { isAdminLike } = useAuth();
+  const { pushToast } = useNotifications();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -98,10 +101,29 @@ export default function Payroll() {
         commission: Number(form.commission) || 0,
         deduction: Number(form.deduction) || 0,
       };
-      if (editingId) await payrollApi.update(editingId, payload);
-      else await payrollApi.create(payload);
+      if (editingId) {
+        await payrollApi.update(editingId, payload);
+        pushToast({
+          title: "Payroll Updated",
+          message: "Payroll saved successfully.",
+          tone: "success",
+        });
+      } else {
+        await payrollApi.create(payload);
+        pushToast({
+          title: "Payroll Created",
+          message: "New payroll record added successfully.",
+          tone: "success",
+        });
+      }
       setModalOpen(false);
       load();
+    } catch (err) {
+      pushToast({
+        title: "Payroll Error",
+        message: getErrorMessage(err),
+        tone: "danger",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -112,9 +134,22 @@ export default function Payroll() {
     setNoteDraft(row.employee_note || "");
   };
   const saveNote = async () => {
-    await payrollApi.updateNote(noteRow.id, noteDraft);
-    setNoteRow(null);
-    load();
+    try {
+      await payrollApi.updateNote(noteRow.id, noteDraft);
+      pushToast({
+        title: "Note Saved",
+        message: "Your note was saved successfully.",
+        tone: "success",
+      });
+      setNoteRow(null);
+      load();
+    } catch (err) {
+      pushToast({
+        title: "Note Error",
+        message: getErrorMessage(err),
+        tone: "danger",
+      });
+    }
   };
 
   const columns = [

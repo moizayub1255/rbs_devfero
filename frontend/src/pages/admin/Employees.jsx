@@ -7,6 +7,8 @@ import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Badge from "../../components/common/Badge";
 import { Pencil, Trash2 } from "lucide-react";
 import { downloadCsv } from "../../utils/downloadCsv";
+import { useNotifications } from "../../context/NotificationContext";
+import { getErrorMessage } from "../../utils/apiError";
 
 const DEPARTMENTS = ["HR", "Sales", "Objections", "Management", "General"];
 const STATUSES = ["active", "onleave", "absent", "resigned"];
@@ -30,6 +32,7 @@ const emptyForm = {
 };
 
 export default function Employees() {
+  const { pushToast } = useNotifications();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -75,20 +78,52 @@ export default function Employees() {
     setSubmitting(true);
     try {
       const payload = { ...form, salary: Number(form.salary) || 0 };
-      if (editingId) await employeesApi.update(editingId, payload);
-      else await employeesApi.create(payload);
+      if (editingId) {
+        await employeesApi.update(editingId, payload);
+        pushToast({
+          title: "Employee Updated",
+          message: "Employee details saved.",
+          tone: "success",
+        });
+      } else {
+        await employeesApi.create(payload);
+        pushToast({
+          title: "Employee Created",
+          message: "New employee added successfully.",
+          tone: "success",
+        });
+      }
       setModalOpen(false);
       load();
+    } catch (err) {
+      pushToast({
+        title: "Employee Error",
+        message: getErrorMessage(err),
+        tone: "danger",
+      });
     } finally {
       setSubmitting(false);
     }
   };
 
   const remove = async () => {
-    await employeesApi.remove(confirmDelete.id);
-    setConfirmDelete(null);
-    setDetail(null);
-    load();
+    try {
+      await employeesApi.remove(confirmDelete.id);
+      pushToast({
+        title: "Employee Deleted",
+        message: "Employee removed successfully.",
+        tone: "success",
+      });
+      setConfirmDelete(null);
+      setDetail(null);
+      load();
+    } catch (err) {
+      pushToast({
+        title: "Delete Error",
+        message: getErrorMessage(err),
+        tone: "danger",
+      });
+    }
   };
 
   const field = (key, label, type = "text", extra = {}) => (

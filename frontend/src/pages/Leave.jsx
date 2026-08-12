@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Check, X, Plus } from "lucide-react";
 import { leavesApi } from "../services/endpoints";
 import { useAuth } from "../context/AuthContext";
+import { useNotifications } from "../context/NotificationContext";
+import { getErrorMessage } from "../utils/apiError";
 import DataTable from "../components/common/DataTable";
 import Modal from "../components/common/Modal";
 import Badge from "../components/common/Badge";
@@ -23,6 +25,7 @@ const LEAVE_TYPE_LABELS = {
 
 export default function Leave() {
   const { isAdminLike } = useAuth();
+  const { pushToast } = useNotifications();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -54,15 +57,46 @@ export default function Leave() {
 
   const submit = async (e) => {
     e.preventDefault();
-    await leavesApi.request(form);
-    setModalOpen(false);
-    setForm({ leave_type: "annual", start_date: "", end_date: "", reason: "" });
-    load();
+    try {
+      await leavesApi.request(form);
+      pushToast({
+        title: "Leave Requested",
+        message: "Your leave request was submitted successfully.",
+        tone: "success",
+      });
+      setModalOpen(false);
+      setForm({
+        leave_type: "annual",
+        start_date: "",
+        end_date: "",
+        reason: "",
+      });
+      load();
+    } catch (err) {
+      pushToast({
+        title: "Leave Error",
+        message: getErrorMessage(err),
+        tone: "danger",
+      });
+    }
   };
 
   const setStatus = async (id, status) => {
-    await leavesApi.setStatus(id, status);
-    load();
+    try {
+      await leavesApi.setStatus(id, status);
+      pushToast({
+        title: "Leave Updated",
+        message: `Leave request ${status}.`,
+        tone: "success",
+      });
+      load();
+    } catch (err) {
+      pushToast({
+        title: "Status Error",
+        message: getErrorMessage(err),
+        tone: "danger",
+      });
+    }
   };
 
   const columns = [

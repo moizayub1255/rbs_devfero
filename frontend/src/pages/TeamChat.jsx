@@ -15,6 +15,8 @@ import {
 import { format, isSameDay, isToday, isYesterday } from "date-fns";
 import { chatApi, usersApi, uploadApi } from "../services/endpoints";
 import { useAuth } from "../context/AuthContext";
+import { useNotifications } from "../context/NotificationContext";
+import { getErrorMessage } from "../utils/apiError";
 import { useSocket } from "../context/SocketContext";
 
 export default function TeamChat() {
@@ -38,6 +40,7 @@ export default function TeamChat() {
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupMembers, setNewGroupMembers] = useState([]);
+  const { pushToast } = useNotifications();
 
   const fileRef = useRef(null);
   const bottomRef = useRef(null);
