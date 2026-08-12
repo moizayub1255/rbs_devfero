@@ -35,11 +35,24 @@ export default function Attendance() {
     notes: "",
   });
 
+  const sortAttendance = (arr) => {
+    if (!Array.isArray(arr)) return arr;
+    return arr.slice().sort((a, b) => {
+      const aDate = a?.date || "";
+      const aTime = a?.time || "00:00";
+      const bDate = b?.date || "";
+      const bTime = b?.time || "00:00";
+      const aDt = new Date(`${aDate}T${aTime}`);
+      const bDt = new Date(`${bDate}T${bTime}`);
+      return bDt - aDt; // newest first
+    });
+  };
+
   const load = () => {
     setLoading(true);
     attendanceApi
       .list({ search, start_date: startDate, end_date: endDate })
-      .then(({ data }) => setRows(data))
+      .then(({ data }) => setRows(sortAttendance(data)))
       .finally(() => setLoading(false));
   };
   const loadGrid = () =>
