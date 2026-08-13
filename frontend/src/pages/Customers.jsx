@@ -139,8 +139,8 @@ export default function Customers() {
     },
     {
       key: "monthly_value",
-      header: "€/mo",
-      render: (r) => `€${r.monthly_value}`,
+      header: "£/mo",
+      render: (r) => `£${r.monthly_value}`,
     },
     {
       key: "actions",
@@ -297,7 +297,7 @@ export default function Customers() {
             />
           </div>
           <div>
-            <label className="label">Monthly Value (€)</label>
+            <label className="label">Monthly Value (£)</label>
             <input
               type="number"
               className="input"
@@ -380,7 +380,7 @@ export default function Customers() {
               <Info label="Email" value={detail.email} />
               <Info label="Fuel" value={detail.fuel_type} />
               <Info label="Supplier" value={detail.supplier} />
-              <Info label="Monthly Value" value={`€${detail.monthly_value}`} />
+              <Info label="Monthly Value" value={`£${detail.monthly_value}`} />
               <Info label="Status" value={<Badge status={detail.status} />} />
               <Info label="Address" value={detail.address} />
               <Info label="Notes" value={detail.notes} />
