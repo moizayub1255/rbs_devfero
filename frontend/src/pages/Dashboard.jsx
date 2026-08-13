@@ -209,7 +209,7 @@ export default function Dashboard() {
                       <div className="font-medium text-slate-700 dark:text-slate-200">
                         Net Pay
                       </div>
-                      <div>€{p.net_pay}</div>
+                      <div>£{p.net_pay}</div>
                     </div>
                   </div>
                 </div>

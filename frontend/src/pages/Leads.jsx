@@ -418,7 +418,7 @@ export default function Leads() {
             />
           </div>
           <div>
-            <label className="label">Monthly Value (€)</label>
+            <label className="label">Monthly Value (£)</label>
             <input
               type="number"
               className="input"
@@ -557,7 +557,7 @@ export default function Leads() {
               <Info label="Supplier" value={detail.supplier} />
               <Info
                 label="Monthly Value"
-                value={`€${detail.monthly_value || 0}`}
+                value={`£${detail.monthly_value || 0}`}
               />
               <Info label="Date" value={detail.date} />
               <Info label="Notes" value={detail.notes} />
