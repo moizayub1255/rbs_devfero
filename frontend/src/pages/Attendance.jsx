@@ -81,7 +81,11 @@ export default function Attendance() {
   const submit = async (e) => {
     e.preventDefault();
     const payload = { ...form };
-    if (!isAdminLike) delete payload.employee_id; // backend resolves it
+    if (!isAdminLike) {
+      delete payload.employee_id; // backend resolves it
+      payload.date = format(new Date(), "yyyy-MM-dd");
+      payload.time = format(new Date(), "HH:mm");
+    }
     try {
       await attendanceApi.mark(payload);
       setModalOpen(false);
@@ -261,6 +265,7 @@ export default function Attendance() {
                 type="date"
                 className="input"
                 value={form.date}
+                disabled={!isAdminLike}
                 onChange={(e) => setForm({ ...form, date: e.target.value })}
               />
             </div>

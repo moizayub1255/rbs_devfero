@@ -204,7 +204,7 @@ function initSockets(io) {
           type: "dm",
           title: `New message from ${me?.full_name || "a teammate"}`,
           message: content ? content.slice(0, 80) : "📎 sent an image",
-          related_id: data.id,
+          related_id: userId,
         });
       },
     );
@@ -224,39 +224,45 @@ function initSockets(io) {
     });
 
     // ---- Calls (WebRTC via embedded Jitsi) ----
-socket.on('call:invite', ({ targetUserId, roomName, callType }) => {
-  io.to(`user:${targetUserId}`).emit('call:incoming', {
-    roomName,
-    callType,
-    from: { id: userId, name: me?.full_name || 'Someone' },
-  });
-});
-
-socket.on('call:accept', ({ callerId, roomName }) => {
-  io.to(`user:${callerId}`).emit('call:accepted', { roomName, by: userId });
-});
-
-socket.on('call:decline', ({ callerId, roomName }) => {
-  io.to(`user:${callerId}`).emit('call:declined', { roomName, by: userId });
-});
-
-socket.on('call:end', ({ otherUserId, roomName }) => {
-  if (otherUserId) io.to(`user:${otherUserId}`).emit('call:ended', { roomName, by: userId });
-});
-
-socket.on('group:call:start', async ({ groupId, roomName, callType }) => {
-  const { data: members } = await supabase
-    .from('chat_group_members')
-    .select('user_id')
-    .eq('group_id', groupId)
-    .neq('user_id', userId);
-  for (const m of members || []) {
-    io.to(`user:${m.user_id}`).emit('group:call:started', {
-      groupId, roomName, callType,
-      from: { id: userId, name: me?.full_name || 'Someone' },
+    socket.on("call:invite", ({ targetUserId, roomName, callType }) => {
+      io.to(`user:${targetUserId}`).emit("call:incoming", {
+        roomName,
+        callType,
+        from: { id: userId, name: me?.full_name || "Someone" },
+      });
     });
-  }
-});
+
+    socket.on("call:accept", ({ callerId, roomName }) => {
+      io.to(`user:${callerId}`).emit("call:accepted", { roomName, by: userId });
+    });
+
+    socket.on("call:decline", ({ callerId, roomName }) => {
+      io.to(`user:${callerId}`).emit("call:declined", { roomName, by: userId });
+    });
+
+    socket.on("call:end", ({ otherUserId, roomName }) => {
+      if (otherUserId)
+        io.to(`user:${otherUserId}`).emit("call:ended", {
+          roomName,
+          by: userId,
+        });
+    });
+
+    socket.on("group:call:start", async ({ groupId, roomName, callType }) => {
+      const { data: members } = await supabase
+        .from("chat_group_members")
+        .select("user_id")
+        .eq("group_id", groupId)
+        .neq("user_id", userId);
+      for (const m of members || []) {
+        io.to(`user:${m.user_id}`).emit("group:call:started", {
+          groupId,
+          roomName,
+          callType,
+          from: { id: userId, name: me?.full_name || "Someone" },
+        });
+      }
+    });
 
     socket.on("channel:message:edit", async ({ messageId, content }) => {
       const { data } = await supabase

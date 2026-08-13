@@ -58,6 +58,32 @@ export default function Header({ onOpenMobile }) {
     navigate(`${base}?dm=${userId}`);
   };
 
+  const goToNotification = (notification) => {
+    const base = isAdminLike ? "/admin" : "/employee";
+
+    switch (notification?.type) {
+      case "dm":
+        navigate(
+          `${base}/chat?dm=${notification.related_id || notification.user_id}`,
+        );
+        break;
+      case "task":
+      case "task_due":
+        navigate(`${base}/tasks`);
+        break;
+      case "leave":
+        navigate(`${base}/leave`);
+        break;
+      case "attendance":
+        navigate(`${base}/attendance`);
+        break;
+      default:
+        navigate(`${base}/dashboard`);
+    }
+
+    setBellOpen(false);
+  };
+
   return (
     <header className="sticky top-0 z-30 h-16 flex items-center justify-between gap-4 px-4 lg:px-6 border-b border-slate-200/70 dark:border-white/5 bg-white/80 dark:bg-surface-dark/80 backdrop-blur-md">
       <div className="flex items-center gap-3 min-w-0">
@@ -107,7 +133,10 @@ export default function Header({ onOpenMobile }) {
                 {notifications.map((n) => (
                   <button
                     key={n.id}
-                    onClick={() => markRead(n.id)}
+                    onClick={() => {
+                      markRead(n.id);
+                      goToNotification(n);
+                    }}
                     className={`w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-white/5 flex gap-2 ${!n.is_read ? "bg-royal-50/50 dark:bg-royal-500/5" : ""}`}
                   >
                     {!n.is_read && (
