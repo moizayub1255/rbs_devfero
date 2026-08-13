@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { employeesApi } from "../../services/endpoints";
+import { employeesApi, usersApi } from "../../services/endpoints";
 import DataTable from "../../components/common/DataTable";
 import Toolbar from "../../components/common/Toolbar";
 import Modal from "../../components/common/Modal";
