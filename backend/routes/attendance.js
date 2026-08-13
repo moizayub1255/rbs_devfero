@@ -11,12 +11,20 @@ function isPrivileged(user) {
   );
 }
 
-async function myEmployeeId(userId) {
-  const { data } = await supabase
+async function myEmployeeId(user) {
+  if (!user) return null;
+
+  const { data, error } = await supabase
     .from("employees")
     .select("id")
-    .eq("user_id", userId)
-    .single();
+    .or(`user_id.eq.${user.id},email.eq.${user.email}`)
+    .limit(1)
+    .maybeSingle();
+
+  if (error && error.code !== "PGRST116") {
+    console.error("myEmployeeId lookup failed:", error.message);
+  }
+
   return data?.id || null;
 }
 
@@ -31,7 +39,7 @@ async function buildAttendanceQuery(req) {
   if (end_date) query = query.lte("date", end_date);
 
   if (!isPrivileged(req.user)) {
-    const empId = await myEmployeeId(req.user.id);
+    const empId = await myEmployeeId(req.user);
     query = query.eq(
       "employee_id",
       empId || "00000000-0000-0000-0000-000000000000",
@@ -97,7 +105,7 @@ router.get("/grid", async (req, res) => {
     .select("id, name, department")
     .eq("status", "active");
   if (!isPrivileged(req.user)) {
-    const empId = await myEmployeeId(req.user.id);
+    const empId = await myEmployeeId(req.user);
     employeesQuery = employeesQuery.eq(
       "id",
       empId || "00000000-0000-0000-0000-000000000000",
@@ -111,7 +119,7 @@ router.get("/grid", async (req, res) => {
     .select("employee_id, date, status, time")
     .gte("date", since.toISOString().slice(0, 10));
   if (!isPrivileged(req.user)) {
-    const empId = await myEmployeeId(req.user.id);
+    const empId = await myEmployeeId(req.user);
     recordsQuery = recordsQuery.eq(
       "employee_id",
       empId || "00000000-0000-0000-0000-000000000000",
@@ -131,11 +139,12 @@ router.post("/", async (req, res) => {
   let { employee_id, date, time, status, notes } = req.body;
 
   if (!["admin", "manager"].includes(req.user.role)) {
-    employee_id = await myEmployeeId(req.user.id);
+    employee_id = await myEmployeeId(req.user);
     if (!employee_id)
-      return res
-        .status(400)
-        .json({ message: "No employee profile is linked to your account yet" });
+      return res.status(400).json({
+        message:
+          "No employee profile is linked to your account yet. Please ask the admin to create or link your employee profile.",
+      });
   }
   if (!employee_id || !status)
     return res

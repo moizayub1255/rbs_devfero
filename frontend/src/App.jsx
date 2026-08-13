@@ -20,6 +20,11 @@ import TeamChat from "./pages/TeamChat";
 import Employees from "./pages/admin/Employees";
 import ManageLogins from "./pages/admin/ManageLogins";
 
+import { CallProvider } from './context/CallContext';
+import IncomingCallModal from './components/call/IncomingCallModal';
+import CallWindow from './components/call/CallWindow';
+import GroupCallBanner from './components/call/GroupCallBanner';
+
 function RootRedirect() {
   const { user, loading, isAdminLike } = useAuth();
   if (loading) return null;
@@ -92,9 +97,14 @@ export default function App() {
         <AuthProvider>
           <SocketProvider>
             <NotificationProvider>
+            <CallProvider>
               <AppRoutes />
               <ToastContainer />
-            </NotificationProvider>
+              <IncomingCallModal />
+              <CallWindow />
+              <GroupCallBanner />
+            </CallProvider>
+          </NotificationProvider>
           </SocketProvider>
         </AuthProvider>
       </BrowserRouter>

@@ -11,6 +11,9 @@ import {
   Pencil,
   Trash2,
   X as XIcon,
+  Phone,
+  Video,
+  PhoneCall,
 } from "lucide-react";
 import { format, isSameDay, isToday, isYesterday } from "date-fns";
 import { chatApi, usersApi, uploadApi } from "../services/endpoints";
@@ -18,11 +21,14 @@ import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
 import { getErrorMessage } from "../utils/apiError";
 import { useSocket } from "../context/SocketContext";
+import { useCall } from "../context/CallContext";
 
 export default function TeamChat() {
   const { user, isAdminLike } = useAuth();
+  const { startDmCall, startGroupCall } = useCall();
   const { socket, onlineUsers } = useSocket();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { pushToast } = useNotifications();
 
   const [channels, setChannels] = useState([]);
   const [directory, setDirectory] = useState([]);
@@ -40,7 +46,6 @@ export default function TeamChat() {
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupMembers, setNewGroupMembers] = useState([]);
-  const { pushToast } = useNotifications();
 
   const fileRef = useRef(null);
   const bottomRef = useRef(null);
@@ -328,6 +333,7 @@ export default function TeamChat() {
       if (file.type.startsWith("image/")) await send({ imageUrl: data.url });
       else await send({ fileUrl: data.url, fileName: file.name });
     } catch (error) {
+      pushToast?.({ title: "Upload failed", message: getErrorMessage?.(error) || "Could not upload the file." });
       console.error("File upload failed:", error);
     } finally {
       setUploading(false);
@@ -446,39 +452,57 @@ export default function TeamChat() {
 
       {/* Thread */}
       <div className="card flex flex-col overflow-hidden">
-        <div className="px-5 h-14 flex items-center gap-2 border-b border-slate-100 dark:border-white/5 shrink-0">
-          {activeType === "channel" ? (
-            <>
-              <Hash size={16} className="text-royal-500" />
-              <p className="font-semibold text-slate-800 dark:text-slate-100">
-                {activeChannel?.name || "—"}
-              </p>
-            </>
-          ) : activeType === "group" ? (
-            <>
-              <Hash size={16} className="text-royal-500" />
-              <p className="font-semibold text-slate-800 dark:text-slate-100">
-                {activeGroup?.name || "—"}
-              </p>
-            </>
-          ) : (
-            <>
-              <Circle
-                size={9}
-                fill="currentColor"
-                className={
-                  onlineUsers.has(activeId)
-                    ? "text-emerald-500"
-                    : "text-slate-300"
-                }
-              />
-              <p className="font-semibold text-slate-800 dark:text-slate-100">
-                {activeDmUser?.full_name || "—"}
-              </p>
-              {typingUser === activeId && (
-                <span className="text-xs text-slate-400 ml-1">typing…</span>
-              )}
-            </>
+        <div className="px-5 h-14 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-white/5 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            {activeType === "channel" ? (
+              <>
+                <Hash size={16} className="text-royal-500" />
+                <p className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                  {activeChannel?.name || "—"}
+                </p>
+              </>
+            ) : activeType === "group" ? (
+              <>
+                <Hash size={16} className="text-royal-500" />
+                <p className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                  {activeGroup?.name || "—"}
+                </p>
+              </>
+            ) : (
+              <>
+                <Circle
+                  size={9}
+                  fill="currentColor"
+                  className={
+                    onlineUsers.has(activeId)
+                      ? "text-emerald-500"
+                      : "text-slate-300"
+                  }
+                />
+                <p className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                  {activeDmUser?.full_name || "—"}
+                </p>
+                {typingUser === activeId && (
+                  <span className="text-xs text-slate-400 ml-1 shrink-0">typing…</span>
+                )}
+              </>
+            )}
+          </div>
+
+          {activeType === "dm" && activeDmUser && (
+            <div className="flex gap-1 shrink-0">
+              <button className="btn-ghost !p-2" title="Voice call" onClick={() => startDmCall(activeDmUser, "audio")}>
+                <Phone size={17} />
+              </button>
+              <button className="btn-ghost !p-2" title="Video call" onClick={() => startDmCall(activeDmUser, "video")}>
+                <Video size={17} />
+              </button>
+            </div>
+          )}
+          {activeType === "group" && activeGroup && (
+            <button className="btn-ghost !p-2 shrink-0" title="Start group call" onClick={() => startGroupCall(activeGroup, "video")}>
+              <PhoneCall size={17} />
+            </button>
           )}
         </div>
 
@@ -584,16 +608,16 @@ export default function TeamChat() {
                         />
                       )}
                       {m.file_url && (
-                        <a
-                          href={m.file_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center gap-2 mb-1.5 bg-black/10 dark:bg-white/10 rounded-lg px-3 py-2 text-sm underline"
-                        >
-                          <FileText size={16} />{" "}
-                          {m.file_name || "Download file"}
-                        </a>
-                      )}
+  <a
+    href={m.file_url}
+    target="_blank"
+    rel="noreferrer"
+    className="flex items-center gap-2 mb-1.5 bg-black/10 dark:bg-white/10 rounded-lg px-3 py-2 text-sm underline"
+  >
+    <FileText size={16} />
+    {m.file_name || "Download file"}
+  </a>
+)}
                       {m.content && (
                         <p className="text-sm whitespace-pre-wrap break-words">
                           {m.content}
@@ -609,7 +633,7 @@ export default function TeamChat() {
                       <span className="text-[10px] italic">edited</span>
                     )}
                     <span className="text-[10px]">
-                      {format(new Date(m.created_at), "h:mm a")}
+                      {format(messageDate, "h:mm a")}
                     </span>
                     {mine &&
                       activeType === "dm" &&

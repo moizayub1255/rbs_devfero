@@ -15,6 +15,7 @@ const DEPARTMENTS = ["HR", "Sales", "Objections", "Management", "General"];
 const STATUSES = ["active", "onleave", "absent", "resigned"];
 
 const emptyForm = {
+  user_id: "",
   name: "",
   designation: "",
   role: "",
@@ -35,6 +36,7 @@ const emptyForm = {
 export default function Employees() {
   const { pushToast } = useNotifications();
   const [rows, setRows] = useState([]);
+  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -56,6 +58,13 @@ export default function Employees() {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
   }, [search]);
+
+  useEffect(() => {
+    usersApi
+      .list("")
+      .then(({ data }) => setUsers(data))
+      .catch(() => setUsers([]));
+  }, []);
 
   const openAdd = () => {
     setForm(emptyForm);
@@ -196,6 +205,21 @@ export default function Employees() {
         width="max-w-3xl"
       >
         <form onSubmit={submit} className="grid sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
+            <label className="label">Linked Login Account (optional)</label>
+            <select
+              className="input"
+              value={form.user_id}
+              onChange={(e) => setForm({ ...form, user_id: e.target.value })}
+            >
+              <option value="">Unlinked</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.full_name} ({u.email})
+                </option>
+              ))}
+            </select>
+          </div>
           {field("name", "Employee Name")}
           {field("designation", "Designation")}
           {field("role", "Role")}

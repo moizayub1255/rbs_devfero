@@ -1,58 +1,102 @@
-const router = require('express').Router();
-const supabase = require('../config/supabase');
-const { requireAuth, requirePermission } = require('../middleware/auth');
+const router = require("express").Router();
+const supabase = require("../config/supabase");
+const { requireAuth, requirePermission } = require("../middleware/auth");
 
-router.use(requireAuth, requirePermission('employees'));
+router.use(requireAuth, requirePermission("employees"));
 
 // GET /api/employees?search=
-router.get('/', async (req, res) => {
+router.get("/", async (req, res) => {
   const { search } = req.query;
-  let query = supabase.from('employees').select('*').order('created_at', { ascending: false });
-  if (search) query = query.or(`name.ilike.%${search}%,designation.ilike.%${search}%,department.ilike.%${search}%,email.ilike.%${search}%`);
+  let query = supabase
+    .from("employees")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (search)
+    query = query.or(
+      `name.ilike.%${search}%,designation.ilike.%${search}%,department.ilike.%${search}%,email.ilike.%${search}%`,
+    );
   const { data, error } = await query;
   if (error) return res.status(500).json({ message: error.message });
   res.json(data);
 });
 
 // GET /api/employees/:id
-router.get('/:id', async (req, res) => {
-  const { data, error } = await supabase.from('employees').select('*').eq('id', req.params.id).single();
-  if (error) return res.status(404).json({ message: 'Employee not found' });
+router.get("/:id", async (req, res) => {
+  const { data, error } = await supabase
+    .from("employees")
+    .select("*")
+    .eq("id", req.params.id)
+    .single();
+  if (error) return res.status(404).json({ message: "Employee not found" });
   res.json(data);
 });
 
+async function resolveUserLink(payload) {
+  if (payload.user_id) return payload.user_id;
+  if (!payload.email) return null;
+
+  const { data: matchingUser, error } = await supabase
+    .from("users")
+    .select("id")
+    .ilike("email", payload.email.trim())
+    .maybeSingle();
+
+  if (error && error.code !== "PGRST116") {
+    console.error("Employee user lookup failed:", error.message);
+  }
+
+  return matchingUser?.id || null;
+}
+
 // POST /api/employees
-router.post('/', async (req, res) => {
-  const payload = req.body;
-  const { data, error } = await supabase.from('employees').insert([payload]).select().single();
+router.post("/", async (req, res) => {
+  const payload = { ...req.body };
+  payload.user_id = await resolveUserLink(payload);
+
+  const { data, error } = await supabase
+    .from("employees")
+    .insert([payload])
+    .select()
+    .single();
   if (error) return res.status(500).json({ message: error.message });
   res.status(201).json(data);
 });
 
 // PUT /api/employees/:id
-router.put('/:id', async (req, res) => {
+router.put("/:id", async (req, res) => {
   const updates = { ...req.body, updated_at: new Date().toISOString() };
-  const { data, error } = await supabase.from('employees').update(updates).eq('id', req.params.id).select().single();
+  updates.user_id = updates.user_id || (await resolveUserLink(updates));
+  const { data, error } = await supabase
+    .from("employees")
+    .update(updates)
+    .eq("id", req.params.id)
+    .select()
+    .single();
   if (error) return res.status(500).json({ message: error.message });
   res.json(data);
 });
 
 // DELETE /api/employees/:id
-router.delete('/:id', async (req, res) => {
-  const { error } = await supabase.from('employees').delete().eq('id', req.params.id);
+router.delete("/:id", async (req, res) => {
+  const { error } = await supabase
+    .from("employees")
+    .delete()
+    .eq("id", req.params.id);
   if (error) return res.status(500).json({ message: error.message });
-  res.json({ message: 'Employee deleted' });
+  res.json({ message: "Employee deleted" });
 });
 
 // GET /api/employees/export/csv
-router.get('/export/csv', async (req, res) => {
-  const { data, error } = await supabase.from('employees').select('*');
+router.get("/export/csv", async (req, res) => {
+  const { data, error } = await supabase.from("employees").select("*");
   if (error) return res.status(500).json({ message: error.message });
-  const headers = Object.keys(data[0] || { name: '', email: '' });
-  const rows = data.map((row) => headers.map((h) => JSON.stringify(row[h] ?? '')).join(','));
-  const csv = [headers.join(','), ...rows].join('\n');
-  res.setHeader('Content-Type', 'text/csv');
-  res.setHeader('Content-Disposition', 'attachment; filename=employees.csv');
+  const headers = Object.keys(data[0] || { name: "", email: "" });
+  const rows = data.map((row) =>
+    headers.map((h) => JSON.stringify(row[h] ?? "")).join(","),
+  );
+  const csv = [headers.join(","), ...rows].join("\n");
+  res.setHeader("Content-Type", "text/csv");
+  res.setHeader("Content-Disposition", "attachment; filename=employees.csv");
   res.send(csv);
 });
 
