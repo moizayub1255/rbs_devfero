@@ -145,9 +145,6 @@ router.post("/", async (req, res) => {
         message:
           "No employee profile is linked to your account yet. Please ask the admin to create or link your employee profile.",
       });
-
-    date = new Date().toISOString().slice(0, 10);
-    time = new Date().toTimeString().slice(0, 8);
   }
   if (!employee_id || !status)
     return res
