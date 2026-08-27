@@ -5,13 +5,33 @@ const { notifyUser } = require("../utils/notify");
 
 router.use(requireAuth, requirePermission("leave"));
 
-async function myEmployeeId(userId) {
-  const { data } = await supabase
+async function myEmployeeId(user) {
+  const { data: linkedEmployee } = await supabase
     .from("employees")
     .select("id")
-    .eq("user_id", userId)
-    .single();
-  return data?.id || null;
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (linkedEmployee?.id) return linkedEmployee.id;
+
+  const email = user.email?.trim();
+  if (!email) return null;
+
+  const { data: emailEmployee } = await supabase
+    .from("employees")
+    .select("id, user_id")
+    .ilike("email", email)
+    .is("user_id", null)
+    .maybeSingle();
+  if (!emailEmployee?.id) return null;
+
+  if (!emailEmployee.user_id) {
+    await supabase
+      .from("employees")
+      .update({ user_id: user.id, updated_at: new Date().toISOString() })
+      .eq("id", emailEmployee.id);
+  }
+
+  return emailEmployee.id;
 }
 
 // GET /api/leaves — admin/manager: all; employee: own
@@ -21,7 +41,7 @@ router.get("/", async (req, res) => {
     .select("*, employees(id, name, department)")
     .order("created_at", { ascending: false });
   if (!["admin", "manager"].includes(req.user.role)) {
-    const empId = await myEmployeeId(req.user.id);
+    const empId = await myEmployeeId(req.user);
     query = query.eq(
       "employee_id",
       empId || "00000000-0000-0000-0000-000000000000",
@@ -34,7 +54,7 @@ router.get("/", async (req, res) => {
 
 // POST /api/leaves — employee requests leave
 router.post("/", async (req, res) => {
-  const empId = await myEmployeeId(req.user.id);
+  const empId = await myEmployeeId(req.user);
   if (!empId)
     return res
       .status(400)
