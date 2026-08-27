@@ -29,6 +29,7 @@ app.use('/api/chat', require('./routes/chat'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/upload', require('./routes/upload'));
+app.use('/api/call', require('./routes/call'));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 

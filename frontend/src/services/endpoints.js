@@ -115,3 +115,7 @@ export const uploadApi = {
     });
   },
 };
+
+export const callApi = {
+  token: (room) => api.post('/call/token', { room }),
+};
