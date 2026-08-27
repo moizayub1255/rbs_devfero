@@ -198,12 +198,47 @@ insert into chat_channels (key, name, departments) values
   ('management', 'Management', '{Management}')
 on conflict (key) do nothing;
 
+create table if not exists chat_groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  created_by uuid not null references users(id),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists chat_group_members (
+  group_id uuid not null references chat_groups(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
+  primary key (group_id, user_id)
+);
+
+create table if not exists group_messages (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references chat_groups(id) on delete cascade,
+  sender_id uuid not null references users(id),
+  content text,
+  image_url text,
+  file_url text,
+  file_name text,
+  edited boolean not null default false,
+  deleted boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists group_reads (
+  user_id uuid not null references users(id) on delete cascade,
+  group_id uuid not null references chat_groups(id) on delete cascade,
+  last_read_at timestamptz not null default now(),
+  primary key (user_id, group_id)
+);
+
 create table if not exists channel_messages (
   id uuid primary key default gen_random_uuid(),
   channel_id uuid not null references chat_channels(id) on delete cascade,
   sender_id uuid not null references users(id),
   content text,
   image_url text,
+  file_url text,
+  file_name text,
   created_at timestamptz not null default now()
 );
 
@@ -213,9 +248,18 @@ create table if not exists direct_messages (
   receiver_id uuid not null references users(id),
   content text,
   image_url text,
+  file_url text,
+  file_name text,
   status text not null default 'sent' check (status in ('sent','delivered','seen')),
   created_at timestamptz not null default now()
 );
+
+alter table channel_messages add column if not exists file_url text;
+alter table channel_messages add column if not exists file_name text;
+alter table group_messages add column if not exists file_url text;
+alter table group_messages add column if not exists file_name text;
+alter table direct_messages add column if not exists file_url text;
+alter table direct_messages add column if not exists file_name text;
 
 -- ------------------------------------------------------------
 -- NOTIFICATIONS
