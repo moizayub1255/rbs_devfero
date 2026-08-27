@@ -39,6 +39,7 @@ export default function TeamChat() {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [draggingFile, setDraggingFile] = useState(false);
   const [typingUser, setTypingUser] = useState(null);
   const [editingMsg, setEditingMsg] = useState(null);
   const [editText, setEditText] = useState("");
@@ -325,8 +326,7 @@ export default function TeamChat() {
       });
   };
 
-  const onPickFile = async (e) => {
-    const file = e.target.files?.[0];
+  const uploadFile = async (file) => {
     if (!file) return;
     setUploading(true);
     try {
@@ -342,8 +342,18 @@ export default function TeamChat() {
       console.error("File upload failed:", error);
     } finally {
       setUploading(false);
-      e.target.value = "";
     }
+  };
+
+  const onPickFile = async (e) => {
+    await uploadFile(e.target.files?.[0]);
+    e.target.value = "";
+  };
+
+  const onDropFile = async (e) => {
+    e.preventDefault();
+    setDraggingFile(false);
+    await uploadFile(e.dataTransfer.files?.[0]);
   };
 
   const onTypingChange = (val) => {
@@ -394,7 +404,7 @@ export default function TeamChat() {
   return (
     <div className="grid lg:grid-cols-[280px_1fr] gap-4 h-[calc(100vh-8.5rem)]">
       {/* Sidebar */}
-      <div className="card p-3 flex flex-col overflow-hidden">
+      <div className="card p-3 flex flex-col overflow-y-auto">
         <p className="sidebar-section-title !px-1 flex items-center justify-between">
           <span>Groups</span>
           {(user?.department === "Management" || isAdminLike) && (
@@ -449,7 +459,7 @@ export default function TeamChat() {
         </div>
 
         <p className="sidebar-section-title !px-1">Direct Messages</p>
-        <div className="space-y-0.5 overflow-y-auto flex-1">
+        <div className="space-y-0.5">
           {directory.map((u) => (
             <button
               key={u.id}
@@ -479,7 +489,29 @@ export default function TeamChat() {
       </div>
 
       {/* Thread */}
-      <div className="card flex flex-col overflow-hidden">
+      <div
+        className={`card relative flex flex-col overflow-hidden ${draggingFile ? "ring-2 ring-royal-500 ring-inset" : ""}`}
+        onDragEnter={(e) => {
+          e.preventDefault();
+          if (e.dataTransfer.types.includes("Files")) setDraggingFile(true);
+        }}
+        onDragOver={(e) => e.preventDefault()}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget))
+            setDraggingFile(false);
+        }}
+        onDrop={onDropFile}
+      >
+        {draggingFile && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 dark:bg-surface-darkAlt/80 pointer-events-none">
+            <div className="rounded-xl border-2 border-dashed border-royal-500 bg-royal-50 dark:bg-royal-950/40 px-6 py-5 text-center">
+              <FileText size={24} className="mx-auto mb-2 text-royal-500" />
+              <p className="text-sm font-semibold text-royal-600 dark:text-royal-300">
+                Drop file to send
+              </p>
+            </div>
+          </div>
+        )}
         <div className="px-5 h-14 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-white/5 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             {activeType === "channel" ? (
