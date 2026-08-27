@@ -22,6 +22,7 @@ import { useNotifications } from "../context/NotificationContext";
 import { getErrorMessage } from "../utils/apiError";
 import { useSocket } from "../context/SocketContext";
 import { useCall } from "../context/CallContext";
+import api from "../services/api";
 
 export default function TeamChat() {
   const { user, isAdminLike } = useAuth();
@@ -331,9 +332,13 @@ export default function TeamChat() {
     try {
       const { data } = await uploadApi.file(file);
       if (file.type.startsWith("image/")) await send({ imageUrl: data.url });
-      else await send({ fileUrl: data.url, fileName: file.name });
+      else
+        await send({ fileUrl: data.url, fileName: data.fileName || file.name });
     } catch (error) {
-      pushToast?.({ title: "Upload failed", message: getErrorMessage?.(error) || "Could not upload the file." });
+      pushToast?.({
+        title: "Upload failed",
+        message: getErrorMessage?.(error) || "Could not upload the file.",
+      });
       console.error("File upload failed:", error);
     } finally {
       setUploading(false);
@@ -350,6 +355,29 @@ export default function TeamChat() {
       () => socket.emit("dm:typing", { receiverId: activeId, typing: false }),
       1200,
     );
+  };
+
+  const downloadFile = async (event, url, name) => {
+    event.preventDefault();
+    try {
+      const { data } = await api.get("/upload/download", {
+        params: { url, name },
+        responseType: "blob",
+      });
+      const objectUrl = URL.createObjectURL(data);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (error) {
+      pushToast?.({
+        title: "Download failed",
+        message: getErrorMessage?.(error) || "Could not download the file.",
+      });
+    }
   };
 
   const activeChannel = channels.find((c) => c.id === activeId);
@@ -483,7 +511,9 @@ export default function TeamChat() {
                   {activeDmUser?.full_name || "—"}
                 </p>
                 {typingUser === activeId && (
-                  <span className="text-xs text-slate-400 ml-1 shrink-0">typing…</span>
+                  <span className="text-xs text-slate-400 ml-1 shrink-0">
+                    typing…
+                  </span>
                 )}
               </>
             )}
@@ -491,16 +521,28 @@ export default function TeamChat() {
 
           {activeType === "dm" && activeDmUser && (
             <div className="flex gap-1 shrink-0">
-              <button className="btn-ghost !p-2" title="Voice call" onClick={() => startDmCall(activeDmUser, "audio")}>
+              <button
+                className="btn-ghost !p-2"
+                title="Voice call"
+                onClick={() => startDmCall(activeDmUser, "audio")}
+              >
                 <Phone size={17} />
               </button>
-              <button className="btn-ghost !p-2" title="Video call" onClick={() => startDmCall(activeDmUser, "video")}>
+              <button
+                className="btn-ghost !p-2"
+                title="Video call"
+                onClick={() => startDmCall(activeDmUser, "video")}
+              >
                 <Video size={17} />
               </button>
             </div>
           )}
           {activeType === "group" && activeGroup && (
-            <button className="btn-ghost !p-2 shrink-0" title="Start group call" onClick={() => startGroupCall(activeGroup, "video")}>
+            <button
+              className="btn-ghost !p-2 shrink-0"
+              title="Start group call"
+              onClick={() => startGroupCall(activeGroup, "video")}
+            >
               <PhoneCall size={17} />
             </button>
           )}
@@ -608,16 +650,21 @@ export default function TeamChat() {
                         />
                       )}
                       {m.file_url && (
-  <a
-    href={m.file_url}
-    target="_blank"
-    rel="noreferrer"
-    className="flex items-center gap-2 mb-1.5 bg-black/10 dark:bg-white/10 rounded-lg px-3 py-2 text-sm underline"
-  >
-    <FileText size={16} />
-    {m.file_name || "Download file"}
-  </a>
-)}
+                        <a
+                          href={m.file_url}
+                          onClick={(event) =>
+                            downloadFile(
+                              event,
+                              m.file_url,
+                              m.file_name || "download",
+                            )
+                          }
+                          className="flex items-center gap-2 mb-1.5 bg-black/10 dark:bg-white/10 rounded-lg px-3 py-2 text-sm underline"
+                        >
+                          <FileText size={16} />
+                          {m.file_name || "Download file"}
+                        </a>
+                      )}
                       {m.content && (
                         <p className="text-sm whitespace-pre-wrap break-words">
                           {m.content}
@@ -655,7 +702,13 @@ export default function TeamChat() {
         </div>
 
         <div className="p-3 border-t border-slate-100 dark:border-white/5 flex items-center gap-2 shrink-0">
-          <input ref={fileRef} type="file" hidden onChange={onPickFile} />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*,.pdf,.doc,.docx,.rar,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.rar"
+            hidden
+            onChange={onPickFile}
+          />
           <button
             type="button"
             className="btn-ghost !p-2.5"
