@@ -373,6 +373,7 @@ export default function TeamChat() {
       const { data } = await api.get("/upload/download", {
         params: { url, name },
         responseType: "blob",
+        skipAuthRedirect: true,
       });
       const objectUrl = URL.createObjectURL(data);
       const link = document.createElement("a");
