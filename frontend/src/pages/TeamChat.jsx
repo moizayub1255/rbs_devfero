@@ -52,6 +52,7 @@ export default function TeamChat() {
   const fileRef = useRef(null);
   const bottomRef = useRef(null);
   const typingTimeout = useRef(null);
+  const messageRequestRef = useRef(0);
 
   // ---- Initial load ----
   useEffect(() => {
@@ -78,14 +79,22 @@ export default function TeamChat() {
 
   const loadMessages = useCallback(() => {
     if (!activeId) return;
+    const requestId = ++messageRequestRef.current;
+    const applyMessages = ({ data }) => {
+      if (requestId === messageRequestRef.current) setMessages(data);
+    };
     if (activeType === "channel")
-      chatApi.channelMessages(activeId).then(({ data }) => setMessages(data));
+      chatApi.channelMessages(activeId).then(applyMessages);
     else if (activeType === "group")
-      chatApi.groupMessages(activeId).then(({ data }) => setMessages(data));
-    else chatApi.dmHistory(activeId).then(({ data }) => setMessages(data));
+      chatApi.groupMessages(activeId).then(applyMessages);
+    else chatApi.dmHistory(activeId).then(applyMessages);
   }, [activeId, activeType]);
 
   useEffect(() => {
+    setMessages([]);
+    setTypingUser(null);
+    setEditingMsg(null);
+    setEditText("");
     loadMessages();
   }, [loadMessages]);
   useEffect(() => {
@@ -217,6 +226,8 @@ export default function TeamChat() {
 
   // ---- Open a thread (clears its unread badge) ----
   const openChannel = (id) => {
+    messageRequestRef.current += 1;
+    setMessages([]);
     setActiveType("channel");
     setActiveId(id);
     setSearchParams({});
@@ -229,6 +240,8 @@ export default function TeamChat() {
   };
 
   const openGroup = (id) => {
+    messageRequestRef.current += 1;
+    setMessages([]);
     setActiveType("group");
     setActiveId(id);
     setSearchParams({});
@@ -240,6 +253,8 @@ export default function TeamChat() {
   };
 
   const openDm = (id) => {
+    messageRequestRef.current += 1;
+    setMessages([]);
     setActiveType("dm");
     setActiveId(id);
     setSearchParams({ dm: id });
