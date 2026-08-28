@@ -1,4 +1,5 @@
 const router = require("express").Router();
+const ExcelJS = require("exceljs");
 const supabase = require("../config/supabase");
 const { requireAuth, requirePermission } = require("../middleware/auth");
 const { notifyUser } = require("../utils/notify");
@@ -138,26 +139,39 @@ router.get("/export/csv", async (req, res) => {
         r.employees?.name?.toLowerCase().includes(search.toLowerCase()),
       )
     : data;
-  const headers = ["Employee", "Department", "Date", "Time", "Status", "Notes"];
-  const rows = filtered.map((row) =>
-    [
-      row.employees?.name || "",
-      row.employees?.department || "",
-      row.date,
-      row.time,
-      row.status,
-      row.notes,
-    ]
-      .map((value) => JSON.stringify(value ?? ""))
-      .join(","),
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet("Attendance");
+  worksheet.columns = [
+    { header: "Employee", key: "employee", width: 24 },
+    { header: "Department", key: "department", width: 20 },
+    { header: "Date", key: "date", width: 14 },
+    { header: "Time", key: "time", width: 12 },
+    { header: "Status", key: "status", width: 14 },
+    { header: "Notes", key: "notes", width: 30 },
+  ];
+  worksheet.getRow(1).font = { bold: true };
+  filtered.forEach((row) => {
+    worksheet.addRow({
+      employee: row.employees?.name || "",
+      department: row.employees?.department || "",
+      date: row.date ? new Date(`${row.date}T00:00:00`) : "",
+      time: row.time || "",
+      status: row.status || "",
+      notes: row.notes || "",
+    });
+  });
+  worksheet.getColumn("date").numFmt = "yyyy-mm-dd";
+  worksheet.autoFilter = "A1:F1";
+  const buffer = await workbook.xlsx.writeBuffer();
+  res.setHeader(
+    "Content-Type",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   );
-  const csv = [headers.join(","), ...rows].join("\n");
-  res.setHeader("Content-Type", "text/csv");
   res.setHeader(
     "Content-Disposition",
-    "attachment; filename=attendance-report.csv",
+    "attachment; filename=attendance-report.xlsx",
   );
-  res.send(csv);
+  res.send(Buffer.from(buffer));
 });
 
 router.get("/grid", async (req, res) => {

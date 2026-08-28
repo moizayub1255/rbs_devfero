@@ -32,9 +32,7 @@ export default function Attendance() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [startDate, setStartDate] = useState(
-    format(new Date(new Date().setDate(1)), "yyyy-MM-dd"),
-  );
+  const [startDate, setStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [employees, setEmployees] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -151,7 +149,7 @@ export default function Attendance() {
       start_date: startDate,
       end_date: endDate,
     });
-    downloadCsv(url, "attendance-report.csv");
+    downloadCsv(url, "attendance-report.xlsx");
   };
 
   const filters = (
