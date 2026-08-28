@@ -8,10 +8,23 @@ import DataTable from "../components/common/DataTable";
 import Toolbar from "../components/common/Toolbar";
 import Modal from "../components/common/Modal";
 import Badge from "../components/common/Badge";
-import titleCase from "../utils/titleCase";
-
 const STATUS_LETTER = { present: "P", late: "L", absent: "A", onleave: "OL" };
-const STATUSES = ["present", "late", "absent", "onleave"];
+const OFFICE_RULES = [
+  ["Before 3:00 PM", "Present", "No deduction"],
+  ["3:00-3:10 PM", "Grace time", "3 occasions per month"],
+  ["3:11-3:30 PM", "Late", "25% deduction"],
+  ["3:31-4:00 PM", "Late", "50% deduction"],
+  ["4:01-5:00 PM", "Late", "75% deduction"],
+  ["After 5:00 PM", "Absent", "Serious attendance violation"],
+];
+
+const formatAttendanceTime = (value) => {
+  if (!value) return "-";
+  const [hour, minute] = String(value).split(":").map(Number);
+  if (Number.isNaN(hour) || Number.isNaN(minute)) return value;
+  const period = hour >= 12 ? "PM" : "AM";
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${period}`;
+};
 
 export default function Attendance() {
   const { user, isAdminLike } = useAuth();
@@ -30,8 +43,7 @@ export default function Attendance() {
   const [form, setForm] = useState({
     employee_id: "",
     date: format(new Date(), "yyyy-MM-dd"),
-    time: format(new Date(), "HH:mm"),
-    status: "present",
+    time: format(new Date(), "h:mm a"),
     notes: "",
   });
 
@@ -71,8 +83,7 @@ export default function Attendance() {
     setForm({
       employee_id: isAdminLike ? "" : "self",
       date: format(new Date(), "yyyy-MM-dd"),
-      time: format(new Date(), "HH:mm"),
-      status: "present",
+      time: format(new Date(), "h:mm a"),
       notes: "",
     });
     setModalOpen(true);
@@ -84,7 +95,7 @@ export default function Attendance() {
     if (!isAdminLike) {
       delete payload.employee_id; // backend resolves it
       payload.date = format(new Date(), "yyyy-MM-dd");
-      payload.time = format(new Date(), "HH:mm");
+      payload.time = format(new Date(), "h:mm a");
     }
     try {
       await attendanceApi.mark(payload);
@@ -108,11 +119,21 @@ export default function Attendance() {
   const columns = [
     { key: "name", header: "Employee", render: (r) => r.employees?.name },
     { key: "date", header: "Date" },
-    { key: "time", header: "Time" },
+    {
+      key: "time",
+      header: "Time",
+      render: (r) => formatAttendanceTime(r.time),
+    },
     {
       key: "status",
       header: "Status",
       render: (r) => <Badge status={r.status} />,
+    },
+    {
+      key: "deduction_percent",
+      header: "Deduction",
+      render: (r) =>
+        r.deduction_percent > 0 ? `${r.deduction_percent}%` : "None",
     },
     { key: "notes", header: "Notes" },
   ];
@@ -158,6 +179,33 @@ export default function Attendance() {
 
   return (
     <div className="space-y-6">
+      <section className="card overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-white/5">
+          <p className="text-xs font-bold uppercase tracking-wider text-royal-500">
+            Office timing
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-bold text-slate-800 dark:text-white">
+              Attendance & Late Coming
+            </h2>
+            <span className="badge bg-royal-500/10 text-royal-600 dark:text-royal-300">
+              Reporting time: 3:00 PM
+            </span>
+          </div>
+        </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-white/5">
+          {OFFICE_RULES.map(([range, result, detail]) => (
+            <div key={range} className="px-5 py-3">
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                {range}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {result} · {detail}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
       <Toolbar
         search={search}
         onSearchChange={setSearch}
@@ -272,28 +320,19 @@ export default function Attendance() {
             <div>
               <label className="label">Time</label>
               <input
-                type="time"
+                type="text"
                 className="input"
+                placeholder="e.g. 3:30 PM"
                 value={form.time}
                 disabled={!isAdminLike}
                 onChange={(e) => setForm({ ...form, time: e.target.value })}
               />
             </div>
           </div>
-          <div>
-            <label className="label">Status</label>
-            <select
-              className="input"
-              value={form.status}
-              onChange={(e) => setForm({ ...form, status: e.target.value })}
-            >
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {titleCase(s)}
-                </option>
-              ))}
-            </select>
-          </div>
+          <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 rounded-xl px-3.5 py-2.5">
+            Status and deduction are calculated automatically from the arrival
+            time.
+          </p>
           <div>
             <label className="label">Notes (optional)</label>
             <textarea

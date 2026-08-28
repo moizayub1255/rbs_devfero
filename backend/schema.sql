@@ -63,11 +63,14 @@ create table if not exists attendance (
   date date not null default current_date,
   time time not null default current_time,
   status text not null check (status in ('present','late','absent','onleave')),
+  deduction_percent numeric(5,2) not null default 0,
   notes text,
   marked_by uuid references users(id),
   created_at timestamptz not null default now(),
   unique (employee_id, date)
 );
+
+alter table attendance add column if not exists deduction_percent numeric(5,2) not null default 0;
 
 -- ------------------------------------------------------------
 -- LEAVES

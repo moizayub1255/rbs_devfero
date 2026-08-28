@@ -118,6 +118,3 @@ That means anything an employee adds (a lead, a task, an attendance mark) shows 
 - Dark/light theme follows the visiting device's OS setting automatically (`prefers-color-scheme`) — there's no manual toggle, per the spec.
 - No emojis anywhere in the UI — icons only (via `lucide-react`).
 - Fully responsive: sidebar collapses to a slide-over drawer on mobile/tablet, tables scroll horizontally on small screens.
-
-
-hehe

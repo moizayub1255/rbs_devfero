@@ -11,6 +11,71 @@ function isPrivileged(user) {
   );
 }
 
+const OFFICE_HOUR = 15;
+const GRACE_END_MINUTE = 10;
+const GRACE_LIMIT = 3;
+
+function parseAttendanceTime(value) {
+  if (!value) return null;
+  const match = String(value)
+    .trim()
+    .match(/^(\d{1,2}):([0-5]\d)\s*(am|pm)?$/i);
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const period = match[3]?.toLowerCase();
+  if (period) {
+    if (hour < 1 || hour > 12) return null;
+    if (period === "pm" && hour !== 12) hour += 12;
+    if (period === "am" && hour === 12) hour = 0;
+  } else if (hour > 23) return null;
+  return {
+    hour,
+    minute,
+    time: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`,
+  };
+}
+
+async function calculateAttendance(date, time, employeeId) {
+  const parsed = parseAttendanceTime(time);
+  if (!parsed)
+    return { error: "Time must be in 12-hour format, for example 3:30 PM." };
+  const minutes = parsed.hour * 60 + parsed.minute;
+  const officeMinutes = OFFICE_HOUR * 60;
+  let status = "present";
+  let deductionPercent = 0;
+
+  if (minutes > officeMinutes && minutes <= officeMinutes + GRACE_END_MINUTE) {
+    const monthStart = `${date.slice(0, 7)}-01`;
+    const { data: graceDays, error } = await supabase
+      .from("attendance")
+      .select("date")
+      .eq("employee_id", employeeId)
+      .gte("date", monthStart)
+      .lt("date", date)
+      .gte("time", "15:01:00")
+      .lte("time", "15:10:59");
+    if (error) return { error: error.message, statusCode: 500 };
+    if (new Set((graceDays || []).map((row) => row.date)).size >= GRACE_LIMIT) {
+      status = "late";
+      deductionPercent = 25;
+    }
+  } else if (minutes > officeMinutes && minutes <= 15 * 60 + 30) {
+    status = "late";
+    deductionPercent = 25;
+  } else if (minutes <= 16 * 60) {
+    status = "late";
+    deductionPercent = 50;
+  } else if (minutes <= 17 * 60) {
+    status = "late";
+    deductionPercent = 75;
+  } else {
+    status = "absent";
+    deductionPercent = 100;
+  }
+  return { status, deductionPercent, time: parsed.time };
+}
+
 async function myEmployeeId(user) {
   if (!user) return null;
 
@@ -136,7 +201,7 @@ router.get("/grid", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  let { employee_id, date, time, status, notes } = req.body;
+  let { employee_id, date, time, notes } = req.body;
 
   if (!["admin", "manager"].includes(req.user.role)) {
     employee_id = await myEmployeeId(req.user);
@@ -146,28 +211,39 @@ router.post("/", async (req, res) => {
           "No employee profile is linked to your account yet. Please ask the admin to create or link your employee profile.",
       });
   }
-  if (!employee_id || !status)
-    return res
-      .status(400)
-      .json({ message: "employee_id and status are required" });
+  if (!employee_id)
+    return res.status(400).json({ message: "employee_id is required" });
 
-  const { data, error } = await supabase
+  date = date || new Date().toISOString().slice(0, 10);
+  time = time || new Date().toTimeString().slice(0, 5);
+  const rule = await calculateAttendance(date, time, employee_id);
+  if (rule.error)
+    return res.status(rule.statusCode || 400).json({ message: rule.error });
+
+  const attendanceRecord = {
+    employee_id,
+    date,
+    time: rule.time,
+    status: rule.status,
+    deduction_percent: rule.deductionPercent,
+    notes,
+    marked_by: req.user.id,
+  };
+  let { data, error } = await supabase
     .from("attendance")
-    .upsert(
-      [
-        {
-          employee_id,
-          date: date || new Date().toISOString().slice(0, 10),
-          time: time || new Date().toTimeString().slice(0, 8),
-          status,
-          notes,
-          marked_by: req.user.id,
-        },
-      ],
-      { onConflict: "employee_id,date" },
-    )
+    .upsert([attendanceRecord], { onConflict: "employee_id,date" })
     .select("*, employees(name, department, user_id)")
     .single();
+
+  // Keep older installations usable until the schema migration is run.
+  if (error?.message?.includes("deduction_percent")) {
+    const { deduction_percent, ...legacyRecord } = attendanceRecord;
+    ({ data, error } = await supabase
+      .from("attendance")
+      .upsert([legacyRecord], { onConflict: "employee_id,date" })
+      .select("*, employees(name, department, user_id)")
+      .single());
+  }
 
   if (error) return res.status(500).json({ message: error.message });
 
