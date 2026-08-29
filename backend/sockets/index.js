@@ -184,7 +184,7 @@ function initSockets(io) {
           .single();
         if (error) return ack && ack({ error: error.message });
 
-        // If receiver is online, mark delivered immediately
+        // If receiver is online, mark all pending messages in this conversation as delivered
         const receiverSockets = await io
           .in(`user:${receiverId}`)
           .fetchSockets();
@@ -192,7 +192,9 @@ function initSockets(io) {
           await supabase
             .from("direct_messages")
             .update({ status: "delivered" })
-            .eq("id", data.id);
+            .eq("sender_id", userId)
+            .eq("receiver_id", receiverId)
+            .neq("status", "seen");
           data.status = "delivered";
         }
 
@@ -224,11 +226,67 @@ function initSockets(io) {
     });
 
     // ---- Calls (WebRTC via embedded Jitsi) ----
-    socket.on("call:invite", ({ targetUserId, roomName, callType }) => {
+    const saveCallEvent = async ({
+      targetUserId,
+      callType,
+      eventType,
+      callSessionId,
+    }) => {
+      if (callSessionId) {
+        const { data: existingRows, error: lookupError } = await supabase
+          .from("direct_messages")
+          .select("id")
+          .eq("call_session_id", callSessionId)
+          .eq("call_event", eventType)
+          .limit(1);
+
+        if (!lookupError && (existingRows || []).length > 0) {
+          return { data: null, error: null, skipped: true };
+        }
+      }
+
+      const { data, error } = await supabase
+        .from("direct_messages")
+        .insert([
+          {
+            sender_id: userId,
+            receiver_id: targetUserId,
+            content: null,
+            call_event: eventType,
+            call_type: callType || null,
+            call_session_id: callSessionId || null,
+            status: "seen",
+          },
+        ])
+        .select()
+        .single();
+
+      if (!error && data) {
+        io.to(`user:${targetUserId}`).emit("dm:message", data);
+        io.to(`user:${userId}`).emit("dm:message", data);
+      }
+
+      return { data, error, skipped: false };
+    };
+
+    socket.on("call:invite", async ({ targetUserId, roomName, callType }) => {
+      await saveCallEvent({
+        targetUserId,
+        callType,
+        eventType: "started",
+        callSessionId: roomName,
+      });
       io.to(`user:${targetUserId}`).emit("call:incoming", {
         roomName,
         callType,
         from: { id: userId, name: me?.full_name || "Someone" },
+      });
+
+      await notifyUser(io, targetUserId, {
+        type: "call",
+        title: `Incoming ${callType || "call"} from ${me?.full_name || "Someone"}`,
+        message: "Tap to open the chat and answer the call.",
+        related_id: userId,
       });
     });
 
@@ -236,16 +294,46 @@ function initSockets(io) {
       io.to(`user:${callerId}`).emit("call:accepted", { roomName, by: userId });
     });
 
-    socket.on("call:decline", ({ callerId, roomName }) => {
-      io.to(`user:${callerId}`).emit("call:declined", { roomName, by: userId });
+    socket.on("call:decline", async ({ callerId, roomName }) => {
+      const payload = { roomName, by: userId };
+      io.to(`user:${callerId}`).emit("call:declined", payload);
+      io.to(`user:${callerId}`).emit("call:missed", payload);
+
+      await saveCallEvent({
+        targetUserId: callerId,
+        callType: "video",
+        eventType: "missed",
+        callSessionId: roomName,
+      });
+
+      await notifyUser(io, callerId, {
+        type: "call",
+        title: `Missed call from ${me?.full_name || "Someone"}`,
+        message: "The call was not answered.",
+        related_id: userId,
+      });
     });
 
-    socket.on("call:end", ({ otherUserId, roomName }) => {
-      if (otherUserId)
-        io.to(`user:${otherUserId}`).emit("call:ended", {
-          roomName,
-          by: userId,
+    socket.on("call:end", async ({ otherUserId, roomName }) => {
+      if (otherUserId) {
+        const payload = { roomName, by: userId };
+        io.to(`user:${otherUserId}`).emit("call:ended", payload);
+        io.to(`user:${userId}`).emit("call:ended", payload);
+
+        await saveCallEvent({
+          targetUserId: otherUserId,
+          callType: "video",
+          eventType: "ended",
+          callSessionId: roomName,
         });
+
+        await notifyUser(io, otherUserId, {
+          type: "call",
+          title: `Call ended with ${me?.full_name || "a teammate"}`,
+          message: "The call has ended.",
+          related_id: userId,
+        });
+      }
     });
 
     socket.on("group:call:start", async ({ groupId, roomName, callType }) => {

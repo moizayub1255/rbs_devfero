@@ -253,10 +253,14 @@ create table if not exists direct_messages (
   image_url text,
   file_url text,
   file_name text,
+  call_event text check (call_event in ('incoming','started','ended','missed')),
+  call_type text check (call_type in ('audio','video')),
+  call_session_id text,
   status text not null default 'sent' check (status in ('sent','delivered','seen')),
   created_at timestamptz not null default now()
 );
 
+alter table direct_messages add column if not exists call_session_id text;
 alter table channel_messages add column if not exists file_url text;
 alter table channel_messages add column if not exists file_name text;
 alter table group_messages add column if not exists file_url text;

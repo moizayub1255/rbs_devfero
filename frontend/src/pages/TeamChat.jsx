@@ -54,6 +54,10 @@ export default function TeamChat() {
   const typingTimeout = useRef(null);
   const messageRequestRef = useRef(0);
 
+  const activeChannel = channels.find((c) => c.id === activeId);
+  const activeDmUser = directory.find((u) => u.id === activeId);
+  const activeGroup = groups.find((g) => g.id === activeId);
+
   // ---- Initial load ----
   useEffect(() => {
     if (!user?.id) return;
@@ -77,18 +81,25 @@ export default function TeamChat() {
     chatApi.unread().then(({ data }) => setUnread(data));
   }, [user?.id]);
 
+  const sortMessages = useCallback((list = []) => {
+    return [...list].sort(
+      (a, b) => new Date(a.created_at) - new Date(b.created_at),
+    );
+  }, []);
+
   const loadMessages = useCallback(() => {
     if (!activeId) return;
     const requestId = ++messageRequestRef.current;
     const applyMessages = ({ data }) => {
-      if (requestId === messageRequestRef.current) setMessages(data);
+      if (requestId === messageRequestRef.current)
+        setMessages(sortMessages(data || []));
     };
     if (activeType === "channel")
       chatApi.channelMessages(activeId).then(applyMessages);
     else if (activeType === "group")
       chatApi.groupMessages(activeId).then(applyMessages);
     else chatApi.dmHistory(activeId).then(applyMessages);
-  }, [activeId, activeType]);
+  }, [activeId, activeType, sortMessages]);
 
   useEffect(() => {
     setMessages([]);
@@ -120,7 +131,7 @@ export default function TeamChat() {
 
     const onChannelMsg = (msg) => {
       if (activeType === "channel" && msg.channel_id === activeId) {
-        setMessages((prev) => [...prev, msg]);
+        setMessages((prev) => sortMessages([...prev, msg]));
       } else {
         setUnread((prev) => ({
           ...prev,
@@ -134,7 +145,7 @@ export default function TeamChat() {
 
     const onGroupMsg = (msg) => {
       if (activeType === "group" && msg.group_id === activeId) {
-        setMessages((prev) => [...prev, msg]);
+        setMessages((prev) => sortMessages([...prev, msg]));
       } else {
         setUnread((prev) => ({
           ...prev,
@@ -151,7 +162,7 @@ export default function TeamChat() {
         activeType === "dm" &&
         (msg.sender_id === activeId || msg.receiver_id === activeId)
       ) {
-        setMessages((prev) => [...prev, msg]);
+        setMessages((prev) => sortMessages([...prev, msg]));
         socket.emit("dm:seen", { otherUserId: activeId });
       } else if (msg.receiver_id === user.id) {
         setUnread((prev) => ({
@@ -222,7 +233,7 @@ export default function TeamChat() {
       socket.off("group:message:updated", onGroupUpdated);
       socket.off("dm:message:updated", onDmUpdated);
     };
-  }, [socket, activeType, activeId, user?.id]);
+  }, [socket, activeType, activeId, user?.id, activeDmUser?.full_name]);
 
   // ---- Open a thread (clears its unread badge) ----
   const openChannel = (id) => {
@@ -294,7 +305,7 @@ export default function TeamChat() {
           fileName,
         },
         ({ data }) => {
-          if (data) setMessages((prev) => [...prev, data]);
+          if (data) setMessages((prev) => sortMessages([...prev, data]));
         },
       );
     }
@@ -405,10 +416,6 @@ export default function TeamChat() {
       });
     }
   };
-
-  const activeChannel = channels.find((c) => c.id === activeId);
-  const activeDmUser = directory.find((u) => u.id === activeId);
-  const activeGroup = groups.find((g) => g.id === activeId);
 
   const getMessageDateLabel = (messageDate, previousDate) => {
     if (previousDate && isSameDay(messageDate, previousDate)) return null;
@@ -651,7 +658,42 @@ export default function TeamChat() {
                       </p>
                     )}
 
-                  {m.deleted ? (
+                  {m.call_event ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        {(m.call_event === "incoming" ||
+                          m.call_event === "started") && (
+                          <PhoneCall
+                            size={14}
+                            className={
+                              mine ? "text-white/80" : "text-royal-500"
+                            }
+                          />
+                        )}
+                        {(m.call_event === "ended" ||
+                          m.call_event === "missed") && (
+                          <Phone
+                            size={14}
+                            className={
+                              mine ? "text-white/80" : "text-slate-500"
+                            }
+                          />
+                        )}
+                        <p className="text-sm font-medium">
+                          {m.call_event === "incoming"
+                            ? "Incoming call"
+                            : m.call_event === "started"
+                              ? "Call started"
+                              : m.call_event === "missed"
+                                ? "Call not answered"
+                                : "Call ended"}
+                        </p>
+                      </div>
+                      <p className="text-[10px] opacity-75">
+                        {format(messageDate, "h:mm a")}
+                      </p>
+                    </div>
+                  ) : m.deleted ? (
                     <p className="text-sm italic opacity-70">
                       This message was deleted
                     </p>
@@ -721,26 +763,28 @@ export default function TeamChat() {
                     </>
                   )}
 
-                  <div
-                    className={`flex items-center gap-1 mt-1 ${mine ? "justify-end text-white/70" : "justify-start text-slate-400"}`}
-                  >
-                    {m.edited && !m.deleted && (
-                      <span className="text-[10px] italic">edited</span>
-                    )}
-                    <span className="text-[10px]">
-                      {format(messageDate, "h:mm a")}
-                    </span>
-                    {mine &&
-                      activeType === "dm" &&
-                      !m.deleted &&
-                      (m.status === "seen" ? (
-                        <CheckCheck size={13} className="text-sky-300" />
-                      ) : m.status === "delivered" ? (
-                        <CheckCheck size={13} />
-                      ) : (
-                        <Check size={13} />
-                      ))}
-                  </div>
+                  {!m.call_event && (
+                    <div
+                      className={`flex items-center gap-1 mt-1 ${mine ? "justify-end text-white/70" : "justify-start text-slate-400"}`}
+                    >
+                      {m.edited && !m.deleted && (
+                        <span className="text-[10px] italic">edited</span>
+                      )}
+                      <span className="text-[10px]">
+                        {format(messageDate, "h:mm a")}
+                      </span>
+                      {mine &&
+                        activeType === "dm" &&
+                        !m.deleted &&
+                        (m.status === "seen" ? (
+                          <CheckCheck size={13} className="text-sky-300" />
+                        ) : m.status === "delivered" ? (
+                          <CheckCheck size={13} />
+                        ) : (
+                          <Check size={13} />
+                        ))}
+                    </div>
+                  )}
                 </div>
               </div>,
             );
