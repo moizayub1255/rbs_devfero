@@ -62,6 +62,8 @@ create table if not exists attendance (
   employee_id uuid not null references employees(id) on delete cascade,
   date date not null default current_date,
   time time not null default current_time,
+  check_in_time time,
+  check_out_time time,
   status text not null check (status in ('present','late','absent','onleave')),
   deduction_percent numeric(5,2) not null default 0,
   notes text,
@@ -71,6 +73,8 @@ create table if not exists attendance (
 );
 
 alter table attendance add column if not exists deduction_percent numeric(5,2) not null default 0;
+alter table attendance add column if not exists check_in_time time;
+alter table attendance add column if not exists check_out_time time;
 
 -- ------------------------------------------------------------
 -- LEAVES
