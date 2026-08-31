@@ -46,13 +46,10 @@ async function calculateAttendance(date, time, employeeId) {
   let status = "present";
   let deductionPercent = 0;
 
-  // Before or at 3:00 PM: Present
   if (minutes <= officeMinutes) {
     status = "present";
     deductionPercent = 0;
-  }
-  // 3:01-3:10 PM: Grace time (3 occasions per month)
-  else if (
+  } else if (
     minutes > officeMinutes &&
     minutes <= officeMinutes + GRACE_END_MINUTE
   ) {
@@ -74,31 +71,29 @@ async function calculateAttendance(date, time, employeeId) {
       status = "late";
       deductionPercent = 25;
     }
-  }
-  // 3:11-3:30 PM: Late with 25% deduction
-  else if (
+  } else if (
     minutes > officeMinutes + GRACE_END_MINUTE &&
     minutes <= 15 * 60 + 30
   ) {
     status = "late";
     deductionPercent = 25;
-  }
-  // 3:31-4:00 PM: Late with 50% deduction
-  else if (minutes > 15 * 60 + 30 && minutes <= 16 * 60) {
+  } else if (minutes > 15 * 60 + 30 && minutes <= 16 * 60) {
     status = "late";
     deductionPercent = 50;
-  }
-  // 4:01-5:00 PM: Late with 75% deduction
-  else if (minutes > 16 * 60 && minutes <= 17 * 60) {
+  } else if (minutes > 16 * 60 && minutes <= 17 * 60) {
     status = "late";
     deductionPercent = 75;
-  }
-  // After 5:00 PM: Absent with 100% deduction
-  else {
+  } else {
     status = "absent";
     deductionPercent = 100;
   }
   return { status, deductionPercent, time: parsed.time };
+}
+
+function normalizeAttendanceAction(value) {
+  const action = String(value || "check_in").toLowerCase();
+  if (action === "checkout" || action === "check_out") return "check_out";
+  return "check_in";
 }
 
 async function myEmployeeId(user) {
@@ -239,7 +234,15 @@ router.get("/grid", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  let { employee_id, date, time, notes } = req.body;
+  let {
+    employee_id,
+    date,
+    time,
+    notes,
+    action,
+    check_in_time,
+    check_out_time,
+  } = req.body;
 
   if (!["admin", "manager"].includes(req.user.role)) {
     employee_id = await myEmployeeId(req.user);
@@ -252,13 +255,12 @@ router.post("/", async (req, res) => {
   if (!employee_id)
     return res.status(400).json({ message: "employee_id is required" });
 
+  const attendanceAction = normalizeAttendanceAction(action);
   date = date || new Date().toISOString().slice(0, 10);
-  time = time || new Date().toTimeString().slice(0, 5);
 
-  // Check if attendance already marked for this employee on this date
   const { data: existingAttendance, error: checkError } = await supabase
     .from("attendance")
-    .select("id")
+    .select("*")
     .eq("employee_id", employee_id)
     .eq("date", date)
     .maybeSingle();
@@ -267,56 +269,99 @@ router.post("/", async (req, res) => {
     return res.status(500).json({ message: checkError.message });
   }
 
-  if (existingAttendance) {
+  if (attendanceAction === "check_in") {
+    if (existingAttendance) {
+      return res.status(400).json({
+        message:
+          "Attendance already marked for this date. You can only check in once per day.",
+      });
+    }
+
+    const checkInValue =
+      check_in_time || time || new Date().toTimeString().slice(0, 5);
+    const rule = await calculateAttendance(date, checkInValue, employee_id);
+    if (rule.error)
+      return res.status(rule.statusCode || 400).json({ message: rule.error });
+
+    const attendanceRecord = {
+      employee_id,
+      date,
+      time: rule.time,
+      check_in_time: rule.time,
+      check_out_time: null,
+      status: rule.status,
+      deduction_percent: rule.deductionPercent,
+      notes,
+      marked_by: req.user.id,
+    };
+
+    let { data, error } = await supabase
+      .from("attendance")
+      .insert([attendanceRecord])
+      .select("*, employees(name, department, user_id)")
+      .single();
+
+    if (error?.message?.includes("deduction_percent")) {
+      const { deduction_percent, ...legacyRecord } = attendanceRecord;
+      ({ data, error } = await supabase
+        .from("attendance")
+        .insert([legacyRecord])
+        .select("*, employees(name, department, user_id)")
+        .single());
+    }
+
+    if (error) return res.status(500).json({ message: error.message });
+
+    if (data.employees?.user_id && data.employees.user_id !== req.user.id) {
+      const io = req.app.get("io");
+      await notifyUser(io, data.employees.user_id, {
+        type: "attendance",
+        title: "Attendance marked",
+        message: `Your attendance for ${data.date} was marked as "${data.status}".`,
+        related_id: data.id,
+      });
+    }
+
+    return res.status(201).json(data);
+  }
+
+  if (!existingAttendance) {
     return res.status(400).json({
-      message:
-        "Attendance already marked for this date. You can only mark attendance once per day. Please mark attendance tomorrow.",
+      message: "Please check in first before checking out.",
     });
   }
 
-  const rule = await calculateAttendance(date, time, employee_id);
-  if (rule.error)
-    return res.status(rule.statusCode || 400).json({ message: rule.error });
+  if (existingAttendance.check_out_time) {
+    return res.status(400).json({
+      message: "Checkout already recorded for this date.",
+    });
+  }
 
-  const attendanceRecord = {
-    employee_id,
-    date,
-    time: rule.time,
-    status: rule.status,
-    deduction_percent: rule.deductionPercent,
-    notes,
+  const checkoutValue =
+    check_out_time || time || new Date().toTimeString().slice(0, 5);
+  const parsedCheckout = parseAttendanceTime(checkoutValue);
+  if (!parsedCheckout) {
+    return res.status(400).json({
+      message: "Checkout time must be in 12-hour format, for example 5:30 PM.",
+    });
+  }
+
+  const updatePayload = {
+    check_out_time: parsedCheckout.time,
+    notes: notes ?? existingAttendance.notes,
     marked_by: req.user.id,
   };
-  let { data, error } = await supabase
+
+  const { data, error } = await supabase
     .from("attendance")
-    .upsert([attendanceRecord], { onConflict: "employee_id,date" })
+    .update(updatePayload)
+    .eq("id", existingAttendance.id)
     .select("*, employees(name, department, user_id)")
     .single();
 
-  // Keep older installations usable until the schema migration is run.
-  if (error?.message?.includes("deduction_percent")) {
-    const { deduction_percent, ...legacyRecord } = attendanceRecord;
-    ({ data, error } = await supabase
-      .from("attendance")
-      .upsert([legacyRecord], { onConflict: "employee_id,date" })
-      .select("*, employees(name, department, user_id)")
-      .single());
-  }
-
   if (error) return res.status(500).json({ message: error.message });
 
-  // Notify the employee if someone else marked their attendance
-  if (data.employees?.user_id && data.employees.user_id !== req.user.id) {
-    const io = req.app.get("io");
-    await notifyUser(io, data.employees.user_id, {
-      type: "attendance",
-      title: "Attendance marked",
-      message: `Your attendance for ${data.date} was marked as "${data.status}".`,
-      related_id: data.id,
-    });
-  }
-
-  res.status(201).json(data);
+  res.status(200).json(data);
 });
 
 router.put("/:id", async (req, res) => {

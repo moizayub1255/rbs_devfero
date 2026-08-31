@@ -42,6 +42,7 @@ export default function Attendance() {
     employee_id: "",
     date: format(new Date(), "yyyy-MM-dd"),
     time: format(new Date(), "h:mm a"),
+    action: "check_in",
     notes: "",
   });
 
@@ -82,6 +83,7 @@ export default function Attendance() {
       employee_id: isAdminLike ? "" : "self",
       date: format(new Date(), "yyyy-MM-dd"),
       time: format(new Date(), "h:mm a"),
+      action: "check_in",
       notes: "",
     });
     setModalOpen(true);
@@ -91,10 +93,19 @@ export default function Attendance() {
     e.preventDefault();
     const payload = { ...form };
     if (!isAdminLike) {
-      delete payload.employee_id; // backend resolves it
+      delete payload.employee_id;
       payload.date = format(new Date(), "yyyy-MM-dd");
       payload.time = format(new Date(), "h:mm a");
     }
+
+    if (payload.action === "check_in") {
+      payload.check_in_time = payload.time;
+      delete payload.check_out_time;
+    } else {
+      payload.check_out_time = payload.time;
+      delete payload.check_in_time;
+    }
+
     try {
       await attendanceApi.mark(payload);
       setModalOpen(false);
@@ -102,7 +113,10 @@ export default function Attendance() {
       loadGrid();
       pushToast({
         title: "Attendance",
-        message: "Marked successfully",
+        message:
+          payload.action === "check_in"
+            ? "Check in recorded successfully"
+            : "Check out recorded successfully",
         tone: "success",
       });
     } catch (err) {
@@ -119,8 +133,13 @@ export default function Attendance() {
     { key: "date", header: "Date" },
     {
       key: "time",
-      header: "Time",
-      render: (r) => formatAttendanceTime(r.time),
+      header: "Check In",
+      render: (r) => formatAttendanceTime(r.check_in_time || r.time),
+    },
+    {
+      key: "check_out_time",
+      header: "Check Out",
+      render: (r) => formatAttendanceTime(r.check_out_time),
     },
     {
       key: "status",
@@ -304,6 +323,17 @@ export default function Attendance() {
               <input className="input" value={user.full_name} disabled />
             )}
           </div>
+          <div>
+            <label className="label">Action</label>
+            <select
+              className="input"
+              value={form.action}
+              onChange={(e) => setForm({ ...form, action: e.target.value })}
+            >
+              <option value="check_in">Check In</option>
+              <option value="check_out">Check Out</option>
+            </select>
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="label">Date</label>
@@ -320,7 +350,9 @@ export default function Attendance() {
               <input
                 type="text"
                 className="input"
-                placeholder="e.g. 3:30 PM"
+                placeholder={
+                  form.action === "check_in" ? "e.g. 3:30 PM" : "e.g. 6:00 PM"
+                }
                 value={form.time}
                 disabled={!isAdminLike}
                 onChange={(e) => setForm({ ...form, time: e.target.value })}
@@ -328,8 +360,9 @@ export default function Attendance() {
             </div>
           </div>
           <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 rounded-xl px-3.5 py-2.5">
-            Status and deduction are calculated automatically from the arrival
-            time.
+            {form.action === "check_in"
+              ? "Check-in status and deduction are calculated automatically from the arrival time."
+              : "Checkout time is recorded for the same day and is shown alongside the check-in time."}
           </p>
           <div>
             <label className="label">Notes (optional)</label>
