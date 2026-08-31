@@ -46,7 +46,16 @@ async function calculateAttendance(date, time, employeeId) {
   let status = "present";
   let deductionPercent = 0;
 
-  if (minutes > officeMinutes && minutes <= officeMinutes + GRACE_END_MINUTE) {
+  // Before or at 3:00 PM: Present
+  if (minutes <= officeMinutes) {
+    status = "present";
+    deductionPercent = 0;
+  }
+  // 3:01-3:10 PM: Grace time (3 occasions per month)
+  else if (
+    minutes > officeMinutes &&
+    minutes <= officeMinutes + GRACE_END_MINUTE
+  ) {
     const monthStart = `${date.slice(0, 7)}-01`;
     const { data: graceDays, error } = await supabase
       .from("attendance")
@@ -57,20 +66,35 @@ async function calculateAttendance(date, time, employeeId) {
       .gte("time", "15:01:00")
       .lte("time", "15:10:59");
     if (error) return { error: error.message, statusCode: 500 };
-    if (new Set((graceDays || []).map((row) => row.date)).size >= GRACE_LIMIT) {
+    const usedGrace = new Set((graceDays || []).map((row) => row.date)).size;
+    if (usedGrace < GRACE_LIMIT) {
+      status = "present";
+      deductionPercent = 0;
+    } else {
       status = "late";
       deductionPercent = 25;
     }
-  } else if (minutes > officeMinutes && minutes <= 15 * 60 + 30) {
+  }
+  // 3:11-3:30 PM: Late with 25% deduction
+  else if (
+    minutes > officeMinutes + GRACE_END_MINUTE &&
+    minutes <= 15 * 60 + 30
+  ) {
     status = "late";
     deductionPercent = 25;
-  } else if (minutes <= 16 * 60) {
+  }
+  // 3:31-4:00 PM: Late with 50% deduction
+  else if (minutes > 15 * 60 + 30 && minutes <= 16 * 60) {
     status = "late";
     deductionPercent = 50;
-  } else if (minutes <= 17 * 60) {
+  }
+  // 4:01-5:00 PM: Late with 75% deduction
+  else if (minutes > 16 * 60 && minutes <= 17 * 60) {
     status = "late";
     deductionPercent = 75;
-  } else {
+  }
+  // After 5:00 PM: Absent with 100% deduction
+  else {
     status = "absent";
     deductionPercent = 100;
   }
@@ -230,6 +254,26 @@ router.post("/", async (req, res) => {
 
   date = date || new Date().toISOString().slice(0, 10);
   time = time || new Date().toTimeString().slice(0, 5);
+
+  // Check if attendance already marked for this employee on this date
+  const { data: existingAttendance, error: checkError } = await supabase
+    .from("attendance")
+    .select("id")
+    .eq("employee_id", employee_id)
+    .eq("date", date)
+    .maybeSingle();
+
+  if (checkError && checkError.code !== "PGRST116") {
+    return res.status(500).json({ message: checkError.message });
+  }
+
+  if (existingAttendance) {
+    return res.status(400).json({
+      message:
+        "Attendance already marked for this date. You can only mark attendance once per day. Please mark attendance tomorrow.",
+    });
+  }
+
   const rule = await calculateAttendance(date, time, employee_id);
   if (rule.error)
     return res.status(rule.statusCode || 400).json({ message: rule.error });
