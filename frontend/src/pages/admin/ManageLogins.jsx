@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { Pencil, Trash2, ShieldCheck, Ban, CheckCircle2 } from "lucide-react";
+import {
+  Pencil,
+  Trash2,
+  ShieldCheck,
+  Ban,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import { usersApi } from "../../services/endpoints";
 import { useNotifications } from "../../context/NotificationContext";
 import { getErrorMessage } from "../../utils/apiError";
@@ -71,6 +79,7 @@ export default function ManageLogins() {
   const [permDraft, setPermDraft] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -87,6 +96,7 @@ export default function ManageLogins() {
   const openAdd = () => {
     setForm(emptyForm);
     setEditingId(null);
+    setShowPassword(false);
     setModalOpen(true);
   };
   const openEdit = (row) => {
@@ -98,6 +108,7 @@ export default function ManageLogins() {
       department: row.department,
     });
     setEditingId(row.id);
+    setShowPassword(false);
     setModalOpen(true);
   };
 
@@ -312,14 +323,24 @@ export default function ManageLogins() {
                 </span>
               )}
             </label>
-            <input
-              type="password"
-              className="input"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder={editingId ? "••••••••" : ""}
-              required={!editingId}
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                className="input pr-10"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder={editingId ? "••••••••" : ""}
+                required={!editingId}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
