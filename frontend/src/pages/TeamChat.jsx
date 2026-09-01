@@ -22,6 +22,7 @@ import { useNotifications } from "../context/NotificationContext";
 import { getErrorMessage } from "../utils/apiError";
 import { useSocket } from "../context/SocketContext";
 import { useCall } from "../context/CallContext";
+import Modal from "../components/common/Modal";
 import api from "../services/api";
 
 export default function TeamChat() {
@@ -43,6 +44,7 @@ export default function TeamChat() {
   const [typingUser, setTypingUser] = useState(null);
   const [editingMsg, setEditingMsg] = useState(null);
   const [editText, setEditText] = useState("");
+  const [previewImage, setPreviewImage] = useState(null);
   const [unread, setUnread] = useState({ channels: {}, groups: {}, dms: {} });
 
   const [newGroupOpen, setNewGroupOpen] = useState(false);
@@ -603,6 +605,30 @@ export default function TeamChat() {
           )}
         </div>
 
+        {previewImage && (
+          <Modal
+            open={Boolean(previewImage)}
+            onClose={() => setPreviewImage(null)}
+            title="Image preview"
+            width="max-w-4xl"
+          >
+            <div className="flex flex-col items-center gap-4">
+              <img
+                src={previewImage}
+                alt="Preview"
+                className="max-h-[75vh] w-auto rounded-xl object-contain bg-slate-100 dark:bg-slate-800"
+              />
+              <a
+                href={previewImage}
+                download
+                className="btn-primary !px-4 !py-2 text-sm"
+              >
+                Download image
+              </a>
+            </div>
+          </Modal>
+        )}
+
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
           {messages.reduce((acc, m, index) => {
             const mine = m.sender_id === user.id;
@@ -733,11 +759,19 @@ export default function TeamChat() {
                   ) : (
                     <>
                       {m.image_url && (
-                        <img
-                          src={m.image_url}
-                          alt="attachment"
-                          className="rounded-lg mb-1.5 max-h-56 object-cover"
-                        />
+                        <button
+                          type="button"
+                          onClick={() => setPreviewImage(m.image_url)}
+                          className="inline-block mb-1.5 rounded-lg overflow-hidden border border-black/5 dark:border-white/10 bg-slate-100 dark:bg-slate-800"
+                          aria-label="Open image preview"
+                        >
+                          <img
+                            src={m.image_url}
+                            alt="attachment"
+                            className="max-h-56 object-cover cursor-pointer hover:opacity-95 transition-opacity"
+                            loading="lazy"
+                          />
+                        </button>
                       )}
                       {m.file_url && (
                         <a
