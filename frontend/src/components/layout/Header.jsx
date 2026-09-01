@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Menu, Bell, MessageCircle, Circle } from "lucide-react";
+import { Menu, Bell, MessageCircle, Circle, BellRing } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { useSocket } from "../../context/SocketContext";
@@ -21,8 +21,14 @@ export default function Header({ onOpenMobile }) {
   const title = useTitle();
   const { theme, toggleTheme } = useTheme();
   const { user, isAdminLike } = useAuth();
-  const { notifications, unreadCount, markRead, markAllRead } =
-    useNotifications();
+  const {
+    notifications,
+    unreadCount,
+    markRead,
+    markAllRead,
+    browserPermission,
+    requestPermission,
+  } = useNotifications();
   const { onlineUsers } = useSocket();
   const navigate = useNavigate();
 
@@ -96,6 +102,19 @@ export default function Header({ onOpenMobile }) {
       </div>
 
       <div className="flex items-center gap-1.5">
+        {typeof window !== "undefined" &&
+          "Notification" in window &&
+          browserPermission === "default" && (
+            <button
+              onClick={requestPermission}
+              className="btn-ghost !px-2.5 !py-2 text-xs font-medium text-royal-600 dark:text-royal-300"
+              title="Enable desktop alerts"
+            >
+              <BellRing size={15} className="mr-1 inline" />
+              Alerts
+            </button>
+          )}
+
         {/* Notifications */}
         <div className="relative" ref={bellRef}>
           <button
