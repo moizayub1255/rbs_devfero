@@ -1,28 +1,38 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { io } from 'socket.io-client';
-import { useAuth } from './AuthContext';
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { io } from "socket.io-client";
+import { useAuth } from "./AuthContext";
 
 const SocketContext = createContext(null);
 
 export function SocketProvider({ children }) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const socketRef = useRef(null);
   const [connected, setConnected] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState(new Set());
 
   useEffect(() => {
-    const token = localStorage.getItem('bp_token');
+    const token = localStorage.getItem("bp_token");
     if (!user || !token) return;
 
-    const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000', {
-      auth: { token },
-      transports: ['websocket', 'polling'],
-    });
+    const socket = io(
+      import.meta.env.VITE_SOCKET_URL || "http://localhost:5000",
+      {
+        auth: { token },
+        transports: ["websocket", "polling"],
+      },
+    );
     socketRef.current = socket;
 
-    socket.on('connect', () => setConnected(true));
-    socket.on('disconnect', () => setConnected(false));
-    socket.on('presence:update', ({ userId, online }) => {
+    socket.on("connect", () => setConnected(true));
+    socket.on("connect_error", (error) => {
+      setConnected(false);
+      if (error.message === "Session invalidated") logout();
+    });
+    socket.on("disconnect", (reason) => {
+      setConnected(false);
+      if (reason === "io server disconnect") logout();
+    });
+    socket.on("presence:update", ({ userId, online }) => {
       setOnlineUsers((prev) => {
         const next = new Set(prev);
         online ? next.add(userId) : next.delete(userId);
@@ -31,10 +41,12 @@ export function SocketProvider({ children }) {
     });
 
     return () => socket.disconnect();
-  }, [user]);
+  }, [user, logout]);
 
   return (
-    <SocketContext.Provider value={{ socket: socketRef.current, connected, onlineUsers }}>
+    <SocketContext.Provider
+      value={{ socket: socketRef.current, connected, onlineUsers }}
+    >
       {children}
     </SocketContext.Provider>
   );

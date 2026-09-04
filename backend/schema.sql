@@ -12,6 +12,7 @@ create table if not exists users (
   role text not null default 'employee' check (role in ('admin','manager','employee')),
   department text not null default 'General',
   status text not null default 'active' check (status in ('active','inactive')),
+  session_version integer not null default 0,
   permissions jsonb not null default '{
     "dashboard": true, "tasks": true, "objections": true,
     "attendance": true, "leave": true, "payroll": true, "team_chat": true,
@@ -22,6 +23,10 @@ create table if not exists users (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Incremented whenever a password is changed or an account is disabled.
+-- This invalidates every JWT issued before that change.
+alter table users add column if not exists session_version integer not null default 0;
 
 -- ------------------------------------------------------------
 -- EMPLOYEES (HR profile — separate from login so a profile can

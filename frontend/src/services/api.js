@@ -13,7 +13,10 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401 && !err.config?.skipAuthRedirect) {
+    if (
+      [401, 403].includes(err.response?.status) &&
+      !err.config?.skipAuthRedirect
+    ) {
       localStorage.removeItem("bp_token");
       localStorage.removeItem("bp_user");
       if (!window.location.pathname.startsWith("/login")) {
