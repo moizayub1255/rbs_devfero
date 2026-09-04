@@ -4,12 +4,22 @@ const { notifyUser } = require("../utils/notify");
 
 function initSockets(io) {
   // Auth handshake — client passes JWT as `auth.token`
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error("Not authenticated"));
       const decoded = verifyToken(token);
-      socket.user = decoded; // { id, role, email }
+      const { data: user } = await supabase
+        .from("users")
+        .select("status, session_version")
+        .eq("id", decoded.id)
+        .single();
+      if (!user || user.status === "inactive")
+        return next(new Error("Session invalidated"));
+      if ((decoded.session_version || 0) !== (user.session_version || 0)) {
+        return next(new Error("Session invalidated"));
+      }
+      socket.user = decoded; // { id, role, email, session_version }
       next();
     } catch (err) {
       next(new Error("Invalid session"));
@@ -19,6 +29,23 @@ function initSockets(io) {
   io.on("connection", async (socket) => {
     const userId = socket.user.id;
     socket.join(`user:${userId}`);
+
+    const sessionCheck = setInterval(async () => {
+      const { data: user } = await supabase
+        .from("users")
+        .select("status, session_version")
+        .eq("id", userId)
+        .single();
+      if (
+        !user ||
+        user.status === "inactive" ||
+        (socket.user.session_version || 0) !== (user.session_version || 0)
+      ) {
+        clearInterval(sessionCheck);
+        socket.disconnect(true);
+      }
+    }, 30000);
+    socket.on("disconnect", () => clearInterval(sessionCheck));
 
     const { data: me } = await supabase
       .from("users")

@@ -78,7 +78,17 @@ router.put("/:id", requireRole("admin", "manager"), async (req, res) => {
   if (email) updates.email = email.trim().toLowerCase();
   if (role) updates.role = role;
   if (department) updates.department = department;
-  if (password) updates.password_hash = await hashPassword(password);
+  if (password) {
+    updates.password_hash = await hashPassword(password);
+    const { data: currentUser, error: currentUserError } = await supabase
+      .from("users")
+      .select("session_version")
+      .eq("id", req.params.id)
+      .single();
+    if (currentUserError)
+      return res.status(404).json({ message: "User not found" });
+    updates.session_version = (currentUser.session_version || 0) + 1;
+  }
   updates.updated_at = new Date().toISOString();
 
   const { data, error } = await supabase
@@ -120,9 +130,20 @@ router.patch(
     const { status } = req.body; // 'active' | 'inactive'
     if (!["active", "inactive"].includes(status))
       return res.status(400).json({ message: "Invalid status" });
+    const updates = { status };
+    if (status === "inactive") {
+      const { data: currentUser, error: currentUserError } = await supabase
+        .from("users")
+        .select("session_version")
+        .eq("id", req.params.id)
+        .single();
+      if (currentUserError)
+        return res.status(404).json({ message: "User not found" });
+      updates.session_version = (currentUser.session_version || 0) + 1;
+    }
     const { data, error } = await supabase
       .from("users")
-      .update({ status })
+      .update(updates)
       .eq("id", req.params.id)
       .select()
       .single();

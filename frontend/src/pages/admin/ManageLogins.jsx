@@ -9,6 +9,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { usersApi } from "../../services/endpoints";
+import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { getErrorMessage } from "../../utils/apiError";
 import DataTable from "../../components/common/DataTable";
@@ -68,6 +69,7 @@ function permCount(perms) {
 }
 
 export default function ManageLogins() {
+  const { user, logout } = useAuth();
   const { pushToast } = useNotifications();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -121,11 +123,15 @@ export default function ManageLogins() {
         const payload = { ...form };
         if (!payload.password) delete payload.password;
         await usersApi.update(editingId, payload);
+        const isOwnPasswordChange = editingId === user?.id && payload.password;
         pushToast({
-          title: "Login Updated",
-          message: "User login updated successfully.",
+          title: isOwnPasswordChange ? "Password Updated" : "Login Updated",
+          message: isOwnPasswordChange
+            ? "Password updated. Please log in again."
+            : "User login updated successfully.",
           tone: "success",
         });
+        if (isOwnPasswordChange) logout();
       } else {
         await usersApi.create(form);
         pushToast({

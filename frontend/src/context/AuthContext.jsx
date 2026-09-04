@@ -1,58 +1,86 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { authApi } from '../services/endpoints';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+} from "react";
+import { authApi } from "../services/endpoints";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem('bp_user');
+    const stored = localStorage.getItem("bp_user");
     return stored ? JSON.parse(stored) : null;
   });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('bp_token');
-    if (!token) { setLoading(false); return; }
-    authApi.me()
+    const handleStorage = (event) => {
+      if (event.key === "bp_token" && !event.newValue) {
+        setUser(null);
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+
+    const token = localStorage.getItem("bp_token");
+    if (!token) {
+      setLoading(false);
+      return () => window.removeEventListener("storage", handleStorage);
+    }
+    authApi
+      .me()
       .then(({ data }) => {
         setUser(data.user);
-        localStorage.setItem('bp_user', JSON.stringify(data.user));
+        localStorage.setItem("bp_user", JSON.stringify(data.user));
       })
       .catch(() => {
-        localStorage.removeItem('bp_token');
-        localStorage.removeItem('bp_user');
+        localStorage.removeItem("bp_token");
+        localStorage.removeItem("bp_user");
         setUser(null);
       })
       .finally(() => setLoading(false));
+    return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
   const login = useCallback(async (email, password) => {
     const { data } = await authApi.login(email, password);
-    localStorage.setItem('bp_token', data.token);
-    localStorage.setItem('bp_user', JSON.stringify(data.user));
+    localStorage.setItem("bp_token", data.token);
+    localStorage.setItem("bp_user", JSON.stringify(data.user));
     setUser(data.user);
     return data.user;
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem('bp_token');
-    localStorage.removeItem('bp_user');
+    localStorage.removeItem("bp_token");
+    localStorage.removeItem("bp_user");
     setUser(null);
   }, []);
 
   const updateStoredUser = useCallback((patch) => {
     setUser((prev) => {
       const next = { ...prev, ...patch };
-      localStorage.setItem('bp_user', JSON.stringify(next));
+      localStorage.setItem("bp_user", JSON.stringify(next));
       return next;
     });
   }, []);
 
-  const isAdminLike = user?.role === 'admin' || user?.role === 'manager';
+  const isAdminLike = user?.role === "admin" || user?.role === "manager";
   const can = (key) => isAdminLike || !!user?.permissions?.[key];
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateStoredUser, isAdminLike, can }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        logout,
+        updateStoredUser,
+        isAdminLike,
+        can,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
