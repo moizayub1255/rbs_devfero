@@ -76,14 +76,16 @@ router.put("/:id", async (req, res) => {
   res.json(data);
 });
 
-// DELETE /api/employees/:id
+// DELETE /api/employees/:id — archive the profile without deleting history
 router.delete("/:id", async (req, res) => {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("employees")
-    .delete()
-    .eq("id", req.params.id);
+    .update({ status: "resigned", updated_at: new Date().toISOString() })
+    .eq("id", req.params.id)
+    .select()
+    .single();
   if (error) return res.status(500).json({ message: error.message });
-  res.json({ message: "Employee deleted" });
+  res.json({ message: "Employee archived", employee: data });
 });
 
 // GET /api/employees/export/csv
