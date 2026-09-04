@@ -1,8 +1,3 @@
--- ============================================================
--- Business Portal — Supabase (PostgreSQL) Schema
--- Run this entire file once in Supabase SQL Editor.
--- Auth is fully custom (bcrypt + JWT) so Supabase Auth is NOT used.
--- ============================================================
 
 create extension if not exists "pgcrypto";
 
