@@ -5,6 +5,24 @@ const { notifyUser } = require("../utils/notify");
 
 router.use(requireAuth, requirePermission("leave"));
 
+const PLANNED_LEAVE_TYPES = new Set(["annual", "casual", "unpaid"]);
+const ALLOWED_LEAVE_TYPES = new Set([
+  "annual",
+  "sick",
+  "casual",
+  "unpaid",
+  "emergency",
+]);
+
+function parseDateOnly(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return null;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value
+    ? null
+    : date;
+}
+
 async function myEmployeeId(user) {
   const { data: linkedEmployee } = await supabase
     .from("employees")
@@ -60,6 +78,58 @@ router.post("/", async (req, res) => {
       .status(400)
       .json({ message: "No employee profile linked to your account yet" });
   const { leave_type, start_date, end_date, reason } = req.body;
+  const start = parseDateOnly(start_date);
+  const end = parseDateOnly(end_date);
+  const today = new Date();
+  const todayDate = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+  );
+
+  if (!ALLOWED_LEAVE_TYPES.has(leave_type))
+    return res
+      .status(400)
+      .json({ message: "Please select a valid leave type." });
+  if (!start || !end)
+    return res
+      .status(400)
+      .json({ message: "Please provide valid leave dates." });
+  if (end < start)
+    return res
+      .status(400)
+      .json({ message: "End date cannot be before start date." });
+  if (start < todayDate)
+    return res
+      .status(400)
+      .json({ message: "Leave cannot be requested for a past date." });
+  if (!String(reason || "").trim())
+    return res
+      .status(400)
+      .json({ message: "Please provide a reason for your leave." });
+
+  if (PLANNED_LEAVE_TYPES.has(leave_type)) {
+    const earliestPlannedDate = new Date(todayDate);
+    earliestPlannedDate.setUTCDate(earliestPlannedDate.getUTCDate() + 7);
+    if (start < earliestPlannedDate)
+      return res.status(400).json({
+        message: "Planned leave must be requested at least 7 days in advance.",
+      });
+  }
+
+  const { data: overlappingLeaves, error: overlapError } = await supabase
+    .from("leaves")
+    .select("id")
+    .eq("employee_id", empId)
+    .in("status", ["pending", "accepted"])
+    .lte("start_date", end_date)
+    .gte("end_date", start_date)
+    .limit(1);
+  if (overlapError)
+    return res.status(500).json({ message: overlapError.message });
+  if (overlappingLeaves?.length)
+    return res
+      .status(400)
+      .json({ message: "These dates overlap with an existing leave request." });
+
   const { data, error } = await supabase
     .from("leaves")
     .insert([
@@ -87,8 +157,11 @@ router.post("/", async (req, res) => {
     if (admin.id === req.user.id) continue;
     await notifyUser(io, admin.id, {
       type: "leave",
-      title: "New leave request",
-      message: `${data.employees?.name || req.user.full_name} requested leave from ${start_date} to ${end_date}.`,
+      title:
+        leave_type === "emergency"
+          ? "Emergency leave reported"
+          : "New leave request",
+      message: `${data.employees?.name || req.user.full_name} requested ${leave_type} leave from ${start_date} to ${end_date}.`,
       related_id: data.id,
     });
   }

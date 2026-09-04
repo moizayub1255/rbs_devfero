@@ -78,13 +78,17 @@ create table if not exists leaves (
   id uuid primary key default gen_random_uuid(),
   employee_id uuid not null references employees(id) on delete cascade,
   requested_by uuid references users(id) on delete set null,
-  leave_type text not null default 'annual' check (leave_type in ('annual','sick','casual','unpaid')),
+  leave_type text not null default 'annual' check (leave_type in ('annual','sick','casual','unpaid','emergency')),
   start_date date not null,
   end_date date not null,
   reason text,
   status text not null default 'pending' check (status in ('pending','accepted','rejected')),
   created_at timestamptz not null default now()
 );
+
+-- Keep existing databases in sync when the emergency leave option is introduced.
+alter table leaves drop constraint if exists leaves_leave_type_check;
+alter table leaves add constraint leaves_leave_type_check check (leave_type in ('annual','sick','casual','unpaid','emergency'));
 
 -- ------------------------------------------------------------
 -- PAYROLL

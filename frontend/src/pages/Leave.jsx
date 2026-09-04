@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { Check, X, Plus } from "lucide-react";
+import {
+  AlertCircle,
+  CalendarDays,
+  Check,
+  Clock3,
+  Plus,
+  X,
+} from "lucide-react";
 import { leavesApi } from "../services/endpoints";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
@@ -14,6 +21,7 @@ const LEAVE_TYPES = [
   { value: "sick", label: "Sick Leave" },
   { value: "casual", label: "Casual Leave" },
   { value: "unpaid", label: "Unpaid Leave" },
+  { value: "emergency", label: "Emergency Leave" },
 ];
 
 const LEAVE_TYPE_LABELS = {
@@ -21,7 +29,11 @@ const LEAVE_TYPE_LABELS = {
   sick: "Sick Leave",
   casual: "Casual Leave",
   unpaid: "Unpaid Leave",
+  emergency: "Emergency Leave",
 };
+
+const PLANNED_LEAVE_TYPES = new Set(["annual", "casual", "unpaid"]);
+const toDateInputValue = (date) => date.toISOString().slice(0, 10);
 
 export default function Leave() {
   const { isAdminLike } = useAuth();
@@ -36,6 +48,10 @@ export default function Leave() {
     reason: "",
   });
   const { socket } = useSocket();
+  const today = toDateInputValue(new Date());
+  const plannedLeaveStart = toDateInputValue(
+    new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+  );
 
   const load = () => {
     setLoading(true);
@@ -147,7 +163,60 @@ export default function Leave() {
   ];
 
   return (
-    <div>
+    <div className="space-y-6">
+      <section className="card overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-white/5">
+          <p className="text-xs font-bold uppercase tracking-wider text-royal-500">
+            Leave & absence
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-bold text-slate-800 dark:text-white">
+              Leave guidelines
+            </h2>
+            <span className="badge bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              Approval required before leave
+            </span>
+          </div>
+        </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-white/5">
+          <div className="px-5 py-4">
+            <CalendarDays size={18} className="text-royal-500 mb-2" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              1 absent day per month
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              According to company arrangements.
+            </p>
+          </div>
+          <div className="px-5 py-4">
+            <Clock3 size={18} className="text-royal-500 mb-2" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Request 7 days ahead
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Required for planned leave.
+            </p>
+          </div>
+          <div className="px-5 py-4">
+            <Check size={18} className="text-emerald-500 mb-2" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Wait for approval
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Do not take planned leave before it is approved.
+            </p>
+          </div>
+          <div className="px-5 py-4">
+            <AlertCircle size={18} className="text-amber-500 mb-2" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Emergency leave
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Report it to your Team Leader as soon as possible.
+            </p>
+          </div>
+        </div>
+      </section>
       <div className="flex justify-end mb-4">
         {!isAdminLike && (
           <button className="btn-primary" onClick={() => setModalOpen(true)}>
@@ -189,6 +258,11 @@ export default function Leave() {
               <input
                 required
                 type="date"
+                min={
+                  PLANNED_LEAVE_TYPES.has(form.leave_type)
+                    ? plannedLeaveStart
+                    : today
+                }
                 className="input"
                 value={form.start_date}
                 onChange={(e) =>
@@ -201,6 +275,7 @@ export default function Leave() {
               <input
                 required
                 type="date"
+                min={form.start_date || today}
                 className="input"
                 value={form.end_date}
                 onChange={(e) => setForm({ ...form, end_date: e.target.value })}
@@ -217,6 +292,12 @@ export default function Leave() {
               onChange={(e) => setForm({ ...form, reason: e.target.value })}
             />
           </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 flex items-start gap-2">
+            <AlertCircle size={15} className="mt-0.5 shrink-0 text-royal-500" />
+            {PLANNED_LEAVE_TYPES.has(form.leave_type)
+              ? "Planned leave must start at least 7 days from today and be approved before you take it."
+              : "Emergency or sick leave should be reported to your Team Leader as soon as possible."}
+          </p>
           <div className="flex justify-end gap-2">
             <button
               type="button"
