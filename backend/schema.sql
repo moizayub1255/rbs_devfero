@@ -67,7 +67,7 @@ create table if not exists attendance (
   status text not null check (status in ('present','late','absent','onleave')),
   deduction_percent numeric(5,2) not null default 0,
   notes text,
-  marked_by uuid references users(id),
+  marked_by uuid references users(id) on delete set null,
   created_at timestamptz not null default now(),
   unique (employee_id, date)
 );
@@ -82,7 +82,7 @@ alter table attendance add column if not exists check_out_time time;
 create table if not exists leaves (
   id uuid primary key default gen_random_uuid(),
   employee_id uuid not null references employees(id) on delete cascade,
-  requested_by uuid references users(id),
+  requested_by uuid references users(id) on delete set null,
   leave_type text not null default 'annual' check (leave_type in ('annual','sick','casual','unpaid')),
   start_date date not null,
   end_date date not null,
@@ -125,8 +125,8 @@ create table if not exists leads (
   fuel text check (fuel in ('electric_only','gas_only','water_only','elec_and_gas','elec_and_water','elec_gas_and_water')),
   stage text not null default 'new' check (stage in ('new','contacted','quoted','negotiating','lost','no_stage')),
   date date default current_date,
-  assigned_to uuid references users(id),
-  created_by uuid references users(id),
+  assigned_to uuid references users(id) on delete set null,
+  created_by uuid references users(id) on delete set null,
   notes text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -145,8 +145,8 @@ create table if not exists customers (
   account_type text check (account_type in ('commercial','domestic')),
   fuel_type text,
   supplier text,
-  assigned_to uuid references users(id),
-  lead_created_by uuid references users(id),
+  assigned_to uuid references users(id) on delete set null,
+  lead_created_by uuid references users(id) on delete set null,
   monthly_value numeric(12,2) default 0,
   notes text,
   status text not null default 'active' check (status in ('active','lost')),
@@ -160,8 +160,8 @@ create table if not exists customers (
 create table if not exists tasks (
   id uuid primary key default gen_random_uuid(),
   description text not null,
-  assigned_to uuid references users(id),
-  assigned_by uuid references users(id),
+  assigned_to uuid references users(id) on delete set null,
+  assigned_by uuid references users(id) on delete set null,
   team text,
   due_date date,
   priority text not null default 'medium' check (priority in ('low','medium','high')),
@@ -180,7 +180,7 @@ create table if not exists objections (
   customer_name text,
   objection text not null,
   type text,
-  assigned_to uuid references users(id),
+  assigned_to uuid references users(id) on delete set null,
   priority text not null default 'medium' check (priority in ('low','medium','high')),
   status text not null default 'open' check (status in ('open','in_progress','resolved')),
   created_at timestamptz not null default now(),
@@ -208,7 +208,7 @@ on conflict (key) do nothing;
 create table if not exists chat_groups (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  created_by uuid not null references users(id),
+  created_by uuid references users(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -221,7 +221,7 @@ create table if not exists chat_group_members (
 create table if not exists group_messages (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references chat_groups(id) on delete cascade,
-  sender_id uuid not null references users(id),
+  sender_id uuid references users(id) on delete set null,
   content text,
   image_url text,
   file_url text,
@@ -241,7 +241,7 @@ create table if not exists group_reads (
 create table if not exists channel_messages (
   id uuid primary key default gen_random_uuid(),
   channel_id uuid not null references chat_channels(id) on delete cascade,
-  sender_id uuid not null references users(id),
+  sender_id uuid references users(id) on delete set null,
   content text,
   image_url text,
   file_url text,
@@ -251,8 +251,8 @@ create table if not exists channel_messages (
 
 create table if not exists direct_messages (
   id uuid primary key default gen_random_uuid(),
-  sender_id uuid not null references users(id),
-  receiver_id uuid not null references users(id),
+  sender_id uuid references users(id) on delete set null,
+  receiver_id uuid references users(id) on delete set null,
   content text,
   image_url text,
   file_url text,
@@ -295,6 +295,73 @@ create index if not exists idx_customers_assigned on customers(assigned_to);
 create index if not exists idx_tasks_assigned on tasks(assigned_to);
 create index if not exists idx_dm_pair on direct_messages(sender_id, receiver_id);
 create index if not exists idx_notifications_user on notifications(user_id, is_read);
+
+-- Existing databases created before the delete-safe foreign keys above need
+-- these constraint updates applied once as well.
+alter table chat_groups alter column created_by drop not null;
+alter table group_messages alter column sender_id drop not null;
+alter table channel_messages alter column sender_id drop not null;
+alter table direct_messages alter column sender_id drop not null;
+alter table direct_messages alter column receiver_id drop not null;
+
+alter table attendance drop constraint if exists attendance_marked_by_fkey;
+alter table attendance add constraint attendance_marked_by_fkey
+  foreign key (marked_by) references users(id) on delete set null;
+alter table leaves drop constraint if exists leaves_requested_by_fkey;
+alter table leaves add constraint leaves_requested_by_fkey
+  foreign key (requested_by) references users(id) on delete set null;
+alter table leads drop constraint if exists leads_assigned_to_fkey;
+alter table leads add constraint leads_assigned_to_fkey
+  foreign key (assigned_to) references users(id) on delete set null;
+alter table leads drop constraint if exists leads_created_by_fkey;
+alter table leads add constraint leads_created_by_fkey
+  foreign key (created_by) references users(id) on delete set null;
+alter table customers drop constraint if exists customers_assigned_to_fkey;
+alter table customers add constraint customers_assigned_to_fkey
+  foreign key (assigned_to) references users(id) on delete set null;
+alter table customers drop constraint if exists customers_lead_created_by_fkey;
+alter table customers add constraint customers_lead_created_by_fkey
+  foreign key (lead_created_by) references users(id) on delete set null;
+alter table tasks drop constraint if exists tasks_assigned_to_fkey;
+alter table tasks add constraint tasks_assigned_to_fkey
+  foreign key (assigned_to) references users(id) on delete set null;
+alter table tasks drop constraint if exists tasks_assigned_by_fkey;
+alter table tasks add constraint tasks_assigned_by_fkey
+  foreign key (assigned_by) references users(id) on delete set null;
+alter table objections drop constraint if exists objections_assigned_to_fkey;
+alter table objections add constraint objections_assigned_to_fkey
+  foreign key (assigned_to) references users(id) on delete set null;
+alter table chat_groups drop constraint if exists chat_groups_created_by_fkey;
+alter table chat_groups add constraint chat_groups_created_by_fkey
+  foreign key (created_by) references users(id) on delete set null;
+alter table group_messages drop constraint if exists group_messages_sender_id_fkey;
+alter table group_messages add constraint group_messages_sender_id_fkey
+  foreign key (sender_id) references users(id) on delete set null;
+alter table channel_messages drop constraint if exists channel_messages_sender_id_fkey;
+alter table channel_messages add constraint channel_messages_sender_id_fkey
+  foreign key (sender_id) references users(id) on delete set null;
+alter table direct_messages drop constraint if exists direct_messages_sender_id_fkey;
+alter table direct_messages add constraint direct_messages_sender_id_fkey
+  foreign key (sender_id) references users(id) on delete set null;
+alter table direct_messages drop constraint if exists direct_messages_receiver_id_fkey;
+alter table direct_messages add constraint direct_messages_receiver_id_fkey
+  foreign key (receiver_id) references users(id) on delete set null;
+
+create or replace function delete_user_account(target_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from users where id = target_user_id;
+  if not found then
+    raise exception 'User not found';
+  end if;
+end;
+$$;
+revoke execute on function delete_user_account(uuid) from public;
+grant execute on function delete_user_account(uuid) to service_role;
 
 -- Note: Row Level Security is intentionally left OFF because all
 -- access goes through the Express backend using the Supabase
