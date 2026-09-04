@@ -11,7 +11,7 @@ import Badge from "../components/common/Badge";
 import titleCase from "../utils/titleCase";
 
 const PRIORITIES = ["low", "medium", "high"];
-const STATUSES = ["not_started", "in_progress", "resolved"];
+const STATUSES = ["open", "in_progress", "resolved", "closed"];
 const TYPES = [
   "Apply for COT",
   "Apply for termination",
@@ -24,7 +24,7 @@ const emptyForm = {
   type: TYPES[0],
   assigned_to: "",
   priority: "medium",
-  status: "not_started",
+  status: "open",
 };
 
 export default function Objections() {

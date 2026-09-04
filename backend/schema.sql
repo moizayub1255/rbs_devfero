@@ -177,7 +177,7 @@ create table if not exists objections (
   type text,
   assigned_to uuid references users(id) on delete set null,
   priority text not null default 'medium' check (priority in ('low','medium','high')),
-  status text not null default 'open' check (status in ('open','in_progress','resolved')),
+  status text not null default 'open' check (status in ('open','in_progress','resolved','closed')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
