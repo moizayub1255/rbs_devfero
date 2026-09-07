@@ -48,6 +48,11 @@ export function AuthProvider({ children }) {
     const { data } = await authApi.login(email, password);
     localStorage.setItem("bp_token", data.token);
     localStorage.setItem("bp_user", JSON.stringify(data.user));
+    if (data.user.role === "admin" && data.user.branches?.[0]?.id) {
+      localStorage.setItem("bp_branch_id", data.user.branches[0].id);
+    } else {
+      localStorage.removeItem("bp_branch_id");
+    }
     setUser(data.user);
     return data.user;
   }, []);
@@ -55,8 +60,19 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     localStorage.removeItem("bp_token");
     localStorage.removeItem("bp_user");
+    localStorage.removeItem("bp_branch_id");
     setUser(null);
   }, []);
+
+  const switchBranch = useCallback(
+    (branchId) => {
+      if (!user || user.role !== "admin") return;
+      if (!user.branches?.some((branch) => branch.id === branchId)) return;
+      localStorage.setItem("bp_branch_id", branchId);
+      window.location.reload();
+    },
+    [user],
+  );
 
   const updateStoredUser = useCallback((patch) => {
     setUser((prev) => {
@@ -77,6 +93,7 @@ export function AuthProvider({ children }) {
         login,
         logout,
         updateStoredUser,
+        switchBranch,
         isAdminLike,
         can,
       }}

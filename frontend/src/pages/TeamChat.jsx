@@ -56,9 +56,9 @@ export default function TeamChat() {
   const typingTimeout = useRef(null);
   const messageRequestRef = useRef(0);
 
-  const activeChannel = channels.find((c) => c.id === activeId);
-  const activeDmUser = directory.find((u) => u.id === activeId);
-  const activeGroup = groups.find((g) => g.id === activeId);
+  const activeChannel = channels.find((c) => c?.id === activeId);
+  const activeDmUser = directory.find((u) => u?.id === activeId);
+  const activeGroup = groups.find((g) => g?.id === activeId);
 
   // ---- Initial load ----
   useEffect(() => {
@@ -76,7 +76,9 @@ export default function TeamChat() {
       }
     });
 
-    chatApi.groups().then(({ data }) => setGroups(data));
+    chatApi
+      .groups()
+      .then(({ data }) => setGroups((data || []).filter(Boolean)));
     usersApi
       .directory()
       .then(({ data }) => setDirectory(data.filter((u) => u.id !== user.id)));

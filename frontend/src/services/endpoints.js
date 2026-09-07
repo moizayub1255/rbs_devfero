@@ -117,5 +117,9 @@ export const uploadApi = {
 };
 
 export const callApi = {
-  token: (room) => api.post('/call/token', { room }),
+  token: (room) => api.post("/call/token", { room }),
+};
+
+export const branchesApi = {
+  list: () => api.get("/branches"),
 };

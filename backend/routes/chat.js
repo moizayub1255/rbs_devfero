@@ -1,68 +1,87 @@
-const router = require('express').Router();
-const supabase = require('../config/supabase');
-const { requireAuth, requirePermission } = require('../middleware/auth');
+const router = require("express").Router();
+const supabase = require("../config/supabase");
+const { requireAuth, requirePermission } = require("../middleware/auth");
+const { applyBranch, branchPayload } = require("../utils/branchContext");
 
-router.use(requireAuth, requirePermission('team_chat'));
+router.use(requireAuth, requirePermission("team_chat"));
 
 // GET /api/chat/channels — only channels visible to this user's department/role
-router.get('/channels', async (req, res) => {
-  const { data, error } = await supabase.from('chat_channels').select('*').order('name');
+router.get("/channels", async (req, res) => {
+  const { data, error } = await supabase
+    .from("chat_channels")
+    .select("*")
+    .order("name");
   if (error) return res.status(500).json({ message: error.message });
 
-  const isAdmin = ['admin', 'manager'].includes(req.user.role);
+  const isAdmin = ["admin", "manager"].includes(req.user.role);
   const allowedOverride = req.user.permissions?.allowed_channels;
 
   const visible = data.filter((c) => {
     if (isAdmin) return true;
-    if (Array.isArray(allowedOverride) && allowedOverride.length > 0) return allowedOverride.includes(c.key);
-    return c.departments.length === 0 || c.departments.includes(req.user.department);
+    if (Array.isArray(allowedOverride) && allowedOverride.length > 0)
+      return allowedOverride.includes(c.key);
+    return (
+      c.departments.length === 0 || c.departments.includes(req.user.department)
+    );
   });
   res.json(visible);
 });
 
 // GET /api/chat/channels/:id/messages
-router.get('/channels/:id/messages', async (req, res) => {
-  const { data, error } = await supabase
-    .from('channel_messages')
-    .select('*, sender:sender_id(id, full_name, avatar_url)')
-    .eq('channel_id', req.params.id)
-    .order('created_at', { ascending: true })
-    .limit(200);
+router.get("/channels/:id/messages", async (req, res) => {
+  const { data, error } = await applyBranch(
+    supabase
+      .from("channel_messages")
+      .select("*, sender:sender_id(id, full_name, avatar_url)")
+      .eq("channel_id", req.params.id)
+      .order("created_at", { ascending: true })
+      .limit(200),
+    req,
+  );
   if (error) return res.status(500).json({ message: error.message });
   res.json(data);
 });
 
 // GET /api/chat/dm/:userId — conversation history with another user
-router.get('/dm/:userId', async (req, res) => {
+router.get("/dm/:userId", async (req, res) => {
   const other = req.params.userId;
-  const { data, error } = await supabase
-    .from('direct_messages')
-    .select('*')
-    .or(
-      `and(sender_id.eq.${req.user.id},receiver_id.eq.${other}),and(sender_id.eq.${other},receiver_id.eq.${req.user.id})`
-    )
-    .order('created_at', { ascending: true })
-    .limit(300);
+  const { data, error } = await applyBranch(
+    supabase
+      .from("direct_messages")
+      .select("*")
+      .or(
+        `and(sender_id.eq.${req.user.id},receiver_id.eq.${other}),and(sender_id.eq.${other},receiver_id.eq.${req.user.id})`,
+      )
+      .order("created_at", { ascending: true })
+      .limit(300),
+    req,
+  );
   if (error) return res.status(500).json({ message: error.message });
 
   // Mark incoming messages as seen
-  await supabase
-    .from('direct_messages')
-    .update({ status: 'seen' })
-    .eq('sender_id', other)
-    .eq('receiver_id', req.user.id)
-    .neq('status', 'seen');
+  await applyBranch(
+    supabase
+      .from("direct_messages")
+      .update({ status: "seen" })
+      .eq("sender_id", other)
+      .eq("receiver_id", req.user.id)
+      .neq("status", "seen"),
+    req,
+  );
 
   res.json(data);
 });
 
 // GET /api/chat/conversations — list of users the current user has DM'd, with last message
-router.get('/conversations', async (req, res) => {
-  const { data, error } = await supabase
-    .from('direct_messages')
-    .select('*')
-    .or(`sender_id.eq.${req.user.id},receiver_id.eq.${req.user.id}`)
-    .order('created_at', { ascending: false });
+router.get("/conversations", async (req, res) => {
+  const { data, error } = await applyBranch(
+    supabase
+      .from("direct_messages")
+      .select("*")
+      .or(`sender_id.eq.${req.user.id},receiver_id.eq.${req.user.id}`)
+      .order("created_at", { ascending: false }),
+    req,
+  );
   if (error) return res.status(500).json({ message: error.message });
 
   const map = new Map();
@@ -70,113 +89,185 @@ router.get('/conversations', async (req, res) => {
     const otherId = m.sender_id === req.user.id ? m.receiver_id : m.sender_id;
     if (!map.has(otherId)) map.set(otherId, m);
   });
-  res.json([...map.entries()].map(([userId, lastMessage]) => ({ userId, lastMessage })));
+  res.json(
+    [...map.entries()].map(([userId, lastMessage]) => ({
+      userId,
+      lastMessage,
+    })),
+  );
 });
 
-
 // GET /api/chat/groups — groups I'm a member of
-router.get('/groups', async (req, res) => {
-  const { data, error } = await supabase
-    .from('chat_group_members')
-    .select('chat_groups(id, name, created_by, created_at)')
-    .eq('user_id', req.user.id);
+router.get("/groups", async (req, res) => {
+  const { data, error } = await applyBranch(
+    supabase
+      .from("chat_group_members")
+      .select("chat_groups(id, name, created_by, created_at, branch_id)")
+      .eq("user_id", req.user.id),
+    req,
+    "chat_groups.branch_id",
+  );
   if (error) return res.status(500).json({ message: error.message });
-  res.json((data || []).map((r) => r.chat_groups));
+  res.json((data || []).map((r) => r.chat_groups).filter(Boolean));
 });
 
 // POST /api/chat/groups — Management dept (or admin/manager) only
-router.post('/groups', async (req, res) => {
-  const isManagement = req.user.department === 'Management' || ['admin', 'manager'].includes(req.user.role);
-  if (!isManagement) return res.status(403).json({ message: 'Only Management can create groups' });
+router.post("/groups", async (req, res) => {
+  const isManagement =
+    req.user.department === "Management" ||
+    ["admin", "manager"].includes(req.user.role);
+  if (!isManagement)
+    return res
+      .status(403)
+      .json({ message: "Only Management can create groups" });
 
   const { name, member_ids = [] } = req.body;
-  const { data: group, error } = await supabase.from('chat_groups').insert([{ name, created_by: req.user.id }]).select().single();
+  const { data: group, error } = await supabase
+    .from("chat_groups")
+    .insert([branchPayload(req, { name, created_by: req.user.id })])
+    .select()
+    .single();
   if (error) return res.status(500).json({ message: error.message });
 
-  const members = [...new Set([...member_ids, req.user.id])].map((user_id) => ({ group_id: group.id, user_id }));
-  await supabase.from('chat_group_members').insert(members);
+  const members = [...new Set([...member_ids, req.user.id])].map((user_id) => ({
+    group_id: group.id,
+    user_id,
+  }));
+  await supabase.from("chat_group_members").insert(members);
 
   res.status(201).json(group);
 });
 
 // GET /api/chat/groups/:id/messages
-router.get('/groups/:id/messages', async (req, res) => {
-  const { data, error } = await supabase
-    .from('group_messages')
-    .select('*, sender:sender_id(id, full_name, avatar_url)')
-    .eq('group_id', req.params.id)
-    .order('created_at', { ascending: true })
-    .limit(200);
+router.get("/groups/:id/messages", async (req, res) => {
+  const { data, error } = await applyBranch(
+    supabase
+      .from("group_messages")
+      .select("*, sender:sender_id(id, full_name, avatar_url)")
+      .eq("group_id", req.params.id)
+      .order("created_at", { ascending: true })
+      .limit(200),
+    req,
+  );
   if (error) return res.status(500).json({ message: error.message });
   res.json(data);
 });
 
 // GET /api/chat/unread — counts for channels, groups, and DMs
-router.get('/unread', async (req, res) => {
-  const isAdmin = ['admin', 'manager'].includes(req.user.role);
+router.get("/unread", async (req, res) => {
+  const isAdmin = ["admin", "manager"].includes(req.user.role);
   const allowedOverride = req.user.permissions?.allowed_channels;
 
-  const { data: allChannels } = await supabase.from('chat_channels').select('*');
+  const { data: allChannels } = await supabase
+    .from("chat_channels")
+    .select("*");
   const visibleChannels = (allChannels || []).filter((c) => {
     if (isAdmin) return true;
-    if (Array.isArray(allowedOverride) && allowedOverride.length > 0) return allowedOverride.includes(c.key);
-    return c.departments.length === 0 || c.departments.includes(req.user.department);
+    if (Array.isArray(allowedOverride) && allowedOverride.length > 0)
+      return allowedOverride.includes(c.key);
+    return (
+      c.departments.length === 0 || c.departments.includes(req.user.department)
+    );
   });
 
-  const { data: reads } = await supabase.from('channel_reads').select('channel_id, last_read_at').eq('user_id', req.user.id);
-  const readMap = Object.fromEntries((reads || []).map((r) => [r.channel_id, r.last_read_at]));
+  const { data: reads } = await supabase
+    .from("channel_reads")
+    .select("channel_id, last_read_at")
+    .eq("user_id", req.user.id);
+  const readMap = Object.fromEntries(
+    (reads || []).map((r) => [r.channel_id, r.last_read_at]),
+  );
 
   const channelCounts = {};
   for (const c of visibleChannels) {
-    const since = readMap[c.id] || '1970-01-01';
-    const { count } = await supabase
-      .from('channel_messages')
-      .select('*', { count: 'exact', head: true })
-      .eq('channel_id', c.id)
-      .gt('created_at', since)
-      .neq('sender_id', req.user.id);
+    const since = readMap[c.id] || "1970-01-01";
+    const { count } = await applyBranch(
+      supabase
+        .from("channel_messages")
+        .select("*", { count: "exact", head: true })
+        .eq("channel_id", c.id)
+        .gt("created_at", since)
+        .neq("sender_id", req.user.id),
+      req,
+    );
     channelCounts[c.id] = count || 0;
   }
 
-  const { data: myGroups } = await supabase.from('chat_group_members').select('group_id').eq('user_id', req.user.id);
-  const { data: groupReads } = await supabase.from('group_reads').select('group_id, last_read_at').eq('user_id', req.user.id);
-  const groupReadMap = Object.fromEntries((groupReads || []).map((r) => [r.group_id, r.last_read_at]));
+  const { data: myGroups } = await supabase
+    .from("chat_group_members")
+    .select("group_id")
+    .eq("user_id", req.user.id);
+  const { data: groupReads } = await supabase
+    .from("group_reads")
+    .select("group_id, last_read_at")
+    .eq("user_id", req.user.id);
+  const groupReadMap = Object.fromEntries(
+    (groupReads || []).map((r) => [r.group_id, r.last_read_at]),
+  );
 
   const groupCounts = {};
   for (const g of myGroups || []) {
-    const since = groupReadMap[g.group_id] || '1970-01-01';
-    const { count } = await supabase
-      .from('group_messages')
-      .select('*', { count: 'exact', head: true })
-      .eq('group_id', g.group_id)
-      .gt('created_at', since)
-      .neq('sender_id', req.user.id);
+    const since = groupReadMap[g.group_id] || "1970-01-01";
+    const { count } = await applyBranch(
+      supabase
+        .from("group_messages")
+        .select("*", { count: "exact", head: true })
+        .eq("group_id", g.group_id)
+        .gt("created_at", since)
+        .neq("sender_id", req.user.id),
+      req,
+    );
     groupCounts[g.group_id] = count || 0;
   }
 
-  const { data: unreadDms } = await supabase
-    .from('direct_messages')
-    .select('sender_id')
-    .eq('receiver_id', req.user.id)
-    .neq('status', 'seen');
+  const { data: unreadDms } = await applyBranch(
+    supabase
+      .from("direct_messages")
+      .select("sender_id")
+      .eq("receiver_id", req.user.id)
+      .neq("status", "seen"),
+    req,
+  );
   const dmCounts = {};
-  (unreadDms || []).forEach((m) => { dmCounts[m.sender_id] = (dmCounts[m.sender_id] || 0) + 1; });
+  (unreadDms || []).forEach((m) => {
+    dmCounts[m.sender_id] = (dmCounts[m.sender_id] || 0) + 1;
+  });
 
   res.json({ channels: channelCounts, groups: groupCounts, dms: dmCounts });
 });
 
 // POST /api/chat/channels/:id/read
-router.post('/channels/:id/read', async (req, res) => {
-  await supabase.from('channel_reads').upsert([{ user_id: req.user.id, channel_id: req.params.id, last_read_at: new Date().toISOString() }], { onConflict: 'user_id,channel_id' });
-  res.json({ message: 'ok' });
+router.post("/channels/:id/read", async (req, res) => {
+  await supabase
+    .from("channel_reads")
+    .upsert(
+      [
+        {
+          user_id: req.user.id,
+          channel_id: req.params.id,
+          last_read_at: new Date().toISOString(),
+        },
+      ],
+      { onConflict: "user_id,channel_id" },
+    );
+  res.json({ message: "ok" });
 });
 
 // POST /api/chat/groups/:id/read
-router.post('/groups/:id/read', async (req, res) => {
-  await supabase.from('group_reads').upsert([{ user_id: req.user.id, group_id: req.params.id, last_read_at: new Date().toISOString() }], { onConflict: 'user_id,group_id' });
-  res.json({ message: 'ok' });
+router.post("/groups/:id/read", async (req, res) => {
+  await supabase
+    .from("group_reads")
+    .upsert(
+      [
+        {
+          user_id: req.user.id,
+          group_id: req.params.id,
+          last_read_at: new Date().toISOString(),
+        },
+      ],
+      { onConflict: "user_id,group_id" },
+    );
+  res.json({ message: "ok" });
 });
-
-
 
 module.exports = router;

@@ -7,6 +7,8 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("bp_token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  const branchId = localStorage.getItem("bp_branch_id");
+  if (branchId) config.headers["X-Branch-Id"] = branchId;
   return config;
 });
 

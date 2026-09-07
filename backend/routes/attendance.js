@@ -3,6 +3,7 @@ const ExcelJS = require("exceljs");
 const supabase = require("../config/supabase");
 const { requireAuth, requirePermission } = require("../middleware/auth");
 const { notifyUser } = require("../utils/notify");
+const { applyBranch, branchPayload } = require("../utils/branchContext");
 
 router.use(requireAuth, requirePermission("attendance"));
 
@@ -96,12 +97,13 @@ function normalizeAttendanceAction(value) {
   return "check_in";
 }
 
-async function myEmployeeId(user) {
+async function myEmployeeId(user, req) {
   if (!user) return null;
 
   const { data, error } = await supabase
     .from("employees")
     .select("id")
+    .eq("branch_id", req.branchId)
     .or(`user_id.eq.${user.id},email.eq.${user.email}`)
     .limit(1)
     .maybeSingle();
@@ -122,9 +124,10 @@ async function buildAttendanceQuery(req) {
 
   if (start_date) query = query.gte("date", start_date);
   if (end_date) query = query.lte("date", end_date);
+  query = applyBranch(query, req);
 
   if (!isPrivileged(req.user)) {
-    const empId = await myEmployeeId(req.user);
+    const empId = await myEmployeeId(req.user, req);
     query = query.eq(
       "employee_id",
       empId || "00000000-0000-0000-0000-000000000000",
@@ -202,8 +205,9 @@ router.get("/grid", async (req, res) => {
     .from("employees")
     .select("id, name, department")
     .eq("status", "active");
+  employeesQuery = applyBranch(employeesQuery, req);
   if (!isPrivileged(req.user)) {
-    const empId = await myEmployeeId(req.user);
+    const empId = await myEmployeeId(req.user, req);
     employeesQuery = employeesQuery.eq(
       "id",
       empId || "00000000-0000-0000-0000-000000000000",
@@ -216,8 +220,9 @@ router.get("/grid", async (req, res) => {
     .from("attendance")
     .select("employee_id, date, status, time")
     .gte("date", since.toISOString().slice(0, 10));
+  recordsQuery = applyBranch(recordsQuery, req);
   if (!isPrivileged(req.user)) {
-    const empId = await myEmployeeId(req.user);
+    const empId = await myEmployeeId(req.user, req);
     recordsQuery = recordsQuery.eq(
       "employee_id",
       empId || "00000000-0000-0000-0000-000000000000",
@@ -245,7 +250,7 @@ router.post("/", async (req, res) => {
   } = req.body;
 
   if (!["admin", "manager"].includes(req.user.role)) {
-    employee_id = await myEmployeeId(req.user);
+    employee_id = await myEmployeeId(req.user, req);
     if (!employee_id)
       return res.status(400).json({
         message:
@@ -255,6 +260,17 @@ router.post("/", async (req, res) => {
   if (!employee_id)
     return res.status(400).json({ message: "employee_id is required" });
 
+  const { data: employee } = await supabase
+    .from("employees")
+    .select("id")
+    .eq("id", employee_id)
+    .eq("branch_id", req.branchId)
+    .maybeSingle();
+  if (!employee)
+    return res
+      .status(403)
+      .json({ message: "Employee is outside the active office." });
+
   const attendanceAction = normalizeAttendanceAction(action);
   date = date || new Date().toISOString().slice(0, 10);
 
@@ -263,6 +279,7 @@ router.post("/", async (req, res) => {
     .select("*")
     .eq("employee_id", employee_id)
     .eq("date", date)
+    .eq("branch_id", req.branchId)
     .maybeSingle();
 
   if (checkError && checkError.code !== "PGRST116") {
@@ -283,7 +300,7 @@ router.post("/", async (req, res) => {
     if (rule.error)
       return res.status(rule.statusCode || 400).json({ message: rule.error });
 
-    const attendanceRecord = {
+    const attendanceRecord = branchPayload(req, {
       employee_id,
       date,
       time: rule.time,
@@ -293,7 +310,7 @@ router.post("/", async (req, res) => {
       deduction_percent: rule.deductionPercent,
       notes,
       marked_by: req.user.id,
-    };
+    });
 
     let { data, error } = await supabase
       .from("attendance")
@@ -356,6 +373,7 @@ router.post("/", async (req, res) => {
     .from("attendance")
     .update(updatePayload)
     .eq("id", existingAttendance.id)
+    .eq("branch_id", req.branchId)
     .select("*, employees(name, department, user_id)")
     .single();
 
@@ -367,8 +385,9 @@ router.post("/", async (req, res) => {
 router.put("/:id", async (req, res) => {
   const { data, error } = await supabase
     .from("attendance")
-    .update(req.body)
+    .update(branchPayload(req, req.body))
     .eq("id", req.params.id)
+    .eq("branch_id", req.branchId)
     .select("*, employees(name, department)")
     .single();
   if (error) return res.status(500).json({ message: error.message });

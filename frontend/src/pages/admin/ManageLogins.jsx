@@ -60,6 +60,7 @@ const emptyForm = {
   password: "",
   role: "employee",
   department: "General",
+  branch_ids: [],
 };
 
 function permCount(perms) {
@@ -96,7 +97,10 @@ export default function ManageLogins() {
   }, [search]);
 
   const openAdd = () => {
-    setForm(emptyForm);
+    setForm({
+      ...emptyForm,
+      branch_ids: user?.branches?.[0]?.id ? [user.branches[0].id] : [],
+    });
     setEditingId(null);
     setShowPassword(false);
     setModalOpen(true);
@@ -108,6 +112,7 @@ export default function ManageLogins() {
       password: "",
       role: row.role,
       department: row.department,
+      branch_ids: row.branch_ids || [],
     });
     setEditingId(row.id);
     setShowPassword(false);
@@ -380,6 +385,33 @@ export default function ManageLogins() {
               </select>
             </div>
           </div>
+          {user?.role === "admin" && user.branches?.length > 0 && (
+            <div className="sm:col-span-2">
+              <label className="label">Office access</label>
+              <div className="flex flex-wrap gap-3">
+                {user.branches.map((branch) => (
+                  <label
+                    key={branch.id}
+                    className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={form.branch_ids.includes(branch.id)}
+                      onChange={(event) =>
+                        setForm({
+                          ...form,
+                          branch_ids: event.target.checked
+                            ? [...form.branch_ids, branch.id]
+                            : form.branch_ids.filter((id) => id !== branch.id),
+                        })
+                      }
+                    />
+                    {branch.name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             <button
               type="button"

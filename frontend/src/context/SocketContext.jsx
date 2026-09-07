@@ -17,7 +17,7 @@ export function SocketProvider({ children }) {
     const socket = io(
       import.meta.env.VITE_SOCKET_URL || "http://localhost:5000",
       {
-        auth: { token },
+        auth: { token, branchId: localStorage.getItem("bp_branch_id") },
         transports: ["websocket", "polling"],
       },
     );

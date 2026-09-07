@@ -1,6 +1,7 @@
 const { verifyToken } = require("../utils/authUtils");
 const supabase = require("../config/supabase");
 const { notifyUser } = require("../utils/notify");
+const { loadBranchAccess } = require("../utils/branchContext");
 
 function initSockets(io) {
   // Auth handshake — client passes JWT as `auth.token`
@@ -11,7 +12,7 @@ function initSockets(io) {
       const decoded = verifyToken(token);
       const { data: user } = await supabase
         .from("users")
-        .select("status, session_version")
+        .select("status, session_version, default_branch_id")
         .eq("id", decoded.id)
         .single();
       if (!user || user.status === "inactive")
@@ -19,7 +20,15 @@ function initSockets(io) {
       if ((decoded.session_version || 0) !== (user.session_version || 0)) {
         return next(new Error("Session invalidated"));
       }
-      socket.user = decoded; // { id, role, email, session_version }
+      const branches = await loadBranchAccess(decoded.id);
+      const selectedBranch =
+        branches.find(
+          (branch) => branch.id === socket.handshake.auth?.branchId,
+        ) ||
+        branches.find((branch) => branch.id === user.default_branch_id) ||
+        branches[0];
+      if (!selectedBranch) return next(new Error("Office access invalid"));
+      socket.user = { ...decoded, branch_id: selectedBranch.id };
       next();
     } catch (err) {
       next(new Error("Invalid session"));
@@ -29,6 +38,16 @@ function initSockets(io) {
   io.on("connection", async (socket) => {
     const userId = socket.user.id;
     socket.join(`user:${userId}`);
+
+    const canUseBranch = async (targetUserId) => {
+      const { data } = await supabase
+        .from("user_branch_access")
+        .select("user_id")
+        .eq("user_id", targetUserId)
+        .eq("branch_id", socket.user.branch_id)
+        .maybeSingle();
+      return Boolean(data);
+    };
 
     const sessionCheck = setInterval(async () => {
       const { data: user } = await supabase
@@ -61,10 +80,10 @@ function initSockets(io) {
 
     // ---- Team chat channels ----
     socket.on("channel:join", (channelId) =>
-      socket.join(`channel:${channelId}`),
+      socket.join(`channel:${socket.user.branch_id}:${channelId}`),
     );
     socket.on("channel:leave", (channelId) =>
-      socket.leave(`channel:${channelId}`),
+      socket.leave(`channel:${socket.user.branch_id}:${channelId}`),
     );
 
     socket.on(
@@ -80,13 +99,17 @@ function initSockets(io) {
               image_url: imageUrl || null,
               file_url: fileUrl || null,
               file_name: fileName || null,
+              branch_id: socket.user.branch_id,
             },
           ])
           .select("*, sender:sender_id(id, full_name, avatar_url)")
           .single();
 
         if (error) return ack && ack({ error: error.message });
-        io.to(`channel:${channelId}`).emit("channel:message", data);
+        io.to(`channel:${socket.user.branch_id}:${channelId}`).emit(
+          "channel:message",
+          data,
+        );
         ack && ack({ data });
 
         // Notify everyone who can see this channel (except the sender)
@@ -120,8 +143,12 @@ function initSockets(io) {
       },
     );
 
-    socket.on("group:join", (groupId) => socket.join(`group:${groupId}`));
-    socket.on("group:leave", (groupId) => socket.leave(`group:${groupId}`));
+    socket.on("group:join", (groupId) =>
+      socket.join(`group:${socket.user.branch_id}:${groupId}`),
+    );
+    socket.on("group:leave", (groupId) =>
+      socket.leave(`group:${socket.user.branch_id}:${groupId}`),
+    );
 
     socket.on(
       "group:message",
@@ -136,12 +163,16 @@ function initSockets(io) {
               image_url: imageUrl || null,
               file_url: fileUrl || null,
               file_name: fileName || null,
+              branch_id: socket.user.branch_id,
             },
           ])
           .select("*, sender:sender_id(id, full_name, avatar_url)")
           .single();
         if (error) return ack && ack({ error: error.message });
-        io.to(`group:${groupId}`).emit("group:message", data);
+        io.to(`group:${socket.user.branch_id}:${groupId}`).emit(
+          "group:message",
+          data,
+        );
         ack && ack({ data });
 
         const { data: members } = await supabase
@@ -169,7 +200,10 @@ function initSockets(io) {
         .select()
         .single();
       if (data)
-        io.to(`group:${data.group_id}`).emit("group:message:updated", data);
+        io.to(`group:${socket.user.branch_id}:${data.group_id}`).emit(
+          "group:message:updated",
+          data,
+        );
     });
 
     socket.on("group:message:delete", async ({ messageId }) => {
@@ -187,13 +221,21 @@ function initSockets(io) {
         .select()
         .single();
       if (data)
-        io.to(`group:${data.group_id}`).emit("group:message:updated", data);
+        io.to(`group:${socket.user.branch_id}:${data.group_id}`).emit(
+          "group:message:updated",
+          data,
+        );
     });
 
     // ---- Direct messages ----
     socket.on(
       "dm:send",
       async ({ receiverId, content, imageUrl, fileUrl, fileName }, ack) => {
+        if (!(await canUseBranch(receiverId))) {
+          return (
+            ack && ack({ error: "That teammate is outside the active office." })
+          );
+        }
         const { data, error } = await supabase
           .from("direct_messages")
           .insert([
@@ -205,6 +247,7 @@ function initSockets(io) {
               file_url: fileUrl || null,
               file_name: fileName || null,
               status: "sent",
+              branch_id: socket.user.branch_id,
             },
           ])
           .select()
@@ -283,6 +326,7 @@ function initSockets(io) {
             call_type: callType || null,
             call_session_id: callSessionId || null,
             status: "seen",
+            branch_id: socket.user.branch_id,
           },
         ])
         .select()
@@ -297,6 +341,7 @@ function initSockets(io) {
     };
 
     socket.on("call:invite", async ({ targetUserId, roomName, callType }) => {
+      if (!(await canUseBranch(targetUserId))) return;
       await saveCallEvent({
         targetUserId,
         callType,
@@ -385,10 +430,11 @@ function initSockets(io) {
         .update({ content, edited: true })
         .eq("id", messageId)
         .eq("sender_id", userId)
+        .eq("branch_id", socket.user.branch_id)
         .select()
         .single();
       if (data)
-        io.to(`channel:${data.channel_id}`).emit(
+        io.to(`channel:${socket.user.branch_id}:${data.channel_id}`).emit(
           "channel:message:updated",
           data,
         );
@@ -406,10 +452,11 @@ function initSockets(io) {
         })
         .eq("id", messageId)
         .eq("sender_id", userId)
+        .eq("branch_id", socket.user.branch_id)
         .select()
         .single();
       if (data)
-        io.to(`channel:${data.channel_id}`).emit(
+        io.to(`channel:${socket.user.branch_id}:${data.channel_id}`).emit(
           "channel:message:updated",
           data,
         );

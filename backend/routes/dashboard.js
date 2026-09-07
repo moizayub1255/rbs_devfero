@@ -1,6 +1,7 @@
 const router = require("express").Router();
 const supabase = require("../config/supabase");
 const { requireAuth } = require("../middleware/auth");
+const { applyBranch } = require("../utils/branchContext");
 
 router.use(requireAuth);
 
@@ -16,50 +17,77 @@ router.get("/summary", async (req, res) => {
       { count: teamSize },
     ] = await Promise.all([
       isAdmin
-        ? supabase.from("leads").select("*", { count: "exact", head: true })
-        : supabase
-            .from("leads")
-            .select("*", { count: "exact", head: true })
-            .eq("assigned_to", req.user.id),
+        ? applyBranch(
+            supabase.from("leads").select("*", { count: "exact", head: true }),
+            req,
+          )
+        : applyBranch(
+            supabase
+              .from("leads")
+              .select("*", { count: "exact", head: true })
+              .eq("assigned_to", req.user.id),
+            req,
+          ),
       isAdmin
-        ? supabase.from("customers").select("*", { count: "exact", head: true })
-        : supabase
-            .from("customers")
-            .select("*", { count: "exact", head: true })
-            .eq("assigned_to", req.user.id),
-      supabase
-        .from("employees")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "active"),
+        ? applyBranch(
+            supabase
+              .from("customers")
+              .select("*", { count: "exact", head: true }),
+            req,
+          )
+        : applyBranch(
+            supabase
+              .from("customers")
+              .select("*", { count: "exact", head: true })
+              .eq("assigned_to", req.user.id),
+            req,
+          ),
+      applyBranch(
+        supabase
+          .from("employees")
+          .select("*", { count: "exact", head: true })
+          .eq("status", "active"),
+        req,
+      ),
     ]);
 
     const today = new Date().toISOString().slice(0, 10);
-    const { count: presentToday } = await supabase
-      .from("attendance")
-      .select("*", { count: "exact", head: true })
-      .eq("date", today)
-      .in("status", ["present", "late"]);
+    const { count: presentToday } = await applyBranch(
+      supabase
+        .from("attendance")
+        .select("*", { count: "exact", head: true })
+        .eq("date", today)
+        .in("status", ["present", "late"]),
+      req,
+    );
 
     let myTasksQuery = supabase
       .from("tasks")
       .select("*", { count: "exact", head: true })
       .neq("status", "completed");
+    myTasksQuery = applyBranch(myTasksQuery, req);
     if (!isAdmin) myTasksQuery = myTasksQuery.eq("assigned_to", req.user.id);
     const { count: myTasks } = await myTasksQuery;
 
     let myAttendanceStatus = null;
-    const { data: employee } = await supabase
-      .from("employees")
-      .select("id")
-      .eq("user_id", req.user.id)
-      .single();
+    const { data: employee } = await applyBranch(
+      supabase
+        .from("employees")
+        .select("id")
+        .eq("user_id", req.user.id)
+        .single(),
+      req,
+    );
     if (employee) {
-      const { data: att } = await supabase
-        .from("attendance")
-        .select("status")
-        .eq("employee_id", employee.id)
-        .eq("date", today)
-        .single();
+      const { data: att } = await applyBranch(
+        supabase
+          .from("attendance")
+          .select("status")
+          .eq("employee_id", employee.id)
+          .eq("date", today)
+          .single(),
+        req,
+      );
       myAttendanceStatus = att?.status || "not_marked";
     }
 
@@ -69,6 +97,7 @@ router.get("/summary", async (req, res) => {
       .select("id, name, business, stage, date")
       .order("created_at", { ascending: false })
       .limit(5);
+    recentLeadsQuery = applyBranch(recentLeadsQuery, req);
     if (!isAdmin)
       recentLeadsQuery = recentLeadsQuery.eq("assigned_to", req.user.id);
     const { data: recentLeads } = await recentLeadsQuery;
@@ -79,20 +108,24 @@ router.get("/summary", async (req, res) => {
       .select("id, description, priority, status")
       .order("created_at", { ascending: false })
       .limit(5);
+    recentTasksQuery = applyBranch(recentTasksQuery, req);
     if (!isAdmin)
       recentTasksQuery = recentTasksQuery.eq("assigned_to", req.user.id);
     const { data: recentTasks } = await recentTasksQuery;
 
     let myPayrolls = [];
     if (employee) {
-      const { data: payrolls } = await supabase
-        .from("payroll")
-        .select(
-          "id, month, period_start, period_end, transfer_date, base, bonus, commission, commission_month, deduction, net_pay, status",
-        )
-        .eq("employee_id", employee.id)
-        .order("created_at", { ascending: false })
-        .limit(3);
+      const { data: payrolls } = await applyBranch(
+        supabase
+          .from("payroll")
+          .select(
+            "id, month, period_start, period_end, transfer_date, base, bonus, commission, commission_month, deduction, net_pay, status",
+          )
+          .eq("employee_id", employee.id)
+          .order("created_at", { ascending: false })
+          .limit(3),
+        req,
+      );
       myPayrolls = payrolls || [];
     }
 

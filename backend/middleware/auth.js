@@ -1,5 +1,6 @@
 const { verifyToken } = require("../utils/authUtils");
 const supabase = require("../config/supabase");
+const { attachBranchContext } = require("../utils/branchContext");
 
 // Verifies the JWT and attaches the CURRENT user record from the DB
 // (not just the token payload) so a disabled/deleted account is
@@ -21,11 +22,9 @@ const requireAuth = async (req, res, next) => {
     if (error || !user)
       return res.status(401).json({ message: "Account not found" });
     if (user.status === "inactive") {
-      return res
-        .status(403)
-        .json({
-          message: "Your account has been disabled. Contact your admin.",
-        });
+      return res.status(403).json({
+        message: "Your account has been disabled. Contact your admin.",
+      });
     }
     if ((decoded.session_version || 0) !== (user.session_version || 0)) {
       return res
@@ -34,7 +33,7 @@ const requireAuth = async (req, res, next) => {
     }
 
     req.user = user;
-    next();
+    attachBranchContext(req, res, next);
   } catch (err) {
     return res.status(401).json({ message: "Invalid or expired session" });
   }

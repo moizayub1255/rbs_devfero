@@ -2,6 +2,7 @@ const router = require("express").Router();
 const supabase = require("../config/supabase");
 const { requireAuth, requirePermission } = require("../middleware/auth");
 const { notifyUser } = require("../utils/notify");
+const { applyBranch, branchPayload } = require("../utils/branchContext");
 
 router.use(requireAuth, requirePermission("leave"));
 
@@ -23,11 +24,12 @@ function parseDateOnly(value) {
     : date;
 }
 
-async function myEmployeeId(user) {
+async function myEmployeeId(user, req) {
   const { data: linkedEmployee } = await supabase
     .from("employees")
     .select("id")
     .eq("user_id", user.id)
+    .eq("branch_id", req.branchId)
     .maybeSingle();
   if (linkedEmployee?.id) return linkedEmployee.id;
 
@@ -38,6 +40,7 @@ async function myEmployeeId(user) {
     .from("employees")
     .select("id, user_id")
     .ilike("email", email)
+    .eq("branch_id", req.branchId)
     .is("user_id", null)
     .maybeSingle();
   if (!emailEmployee?.id) return null;
@@ -58,8 +61,9 @@ router.get("/", async (req, res) => {
     .from("leaves")
     .select("*, employees(id, name, department)")
     .order("created_at", { ascending: false });
+  query = applyBranch(query, req);
   if (!["admin", "manager"].includes(req.user.role)) {
-    const empId = await myEmployeeId(req.user);
+    const empId = await myEmployeeId(req.user, req);
     query = query.eq(
       "employee_id",
       empId || "00000000-0000-0000-0000-000000000000",
@@ -72,7 +76,7 @@ router.get("/", async (req, res) => {
 
 // POST /api/leaves — employee requests leave
 router.post("/", async (req, res) => {
-  const empId = await myEmployeeId(req.user);
+  const empId = await myEmployeeId(req.user, req);
   if (!empId)
     return res
       .status(400)
@@ -133,14 +137,14 @@ router.post("/", async (req, res) => {
   const { data, error } = await supabase
     .from("leaves")
     .insert([
-      {
+      branchPayload(req, {
         employee_id: empId,
         requested_by: req.user.id,
         leave_type,
         start_date,
         end_date,
         reason,
-      },
+      }),
     ])
     .select("*, employees(name)")
     .single();
@@ -174,10 +178,10 @@ router.patch("/:id", async (req, res) => {
   if (!["admin", "manager"].includes(req.user.role))
     return res.status(403).json({ message: "Not allowed" });
   const { status } = req.body;
-  const { data, error } = await supabase
-    .from("leaves")
-    .update({ status })
-    .eq("id", req.params.id)
+  const { data, error } = await applyBranch(
+    supabase.from("leaves").update({ status }).eq("id", req.params.id),
+    req,
+  )
     .select("*, employees(user_id, name)")
     .single();
   if (error) return res.status(500).json({ message: error.message });

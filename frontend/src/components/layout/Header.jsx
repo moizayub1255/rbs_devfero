@@ -20,7 +20,7 @@ function useTitle() {
 export default function Header({ onOpenMobile }) {
   const title = useTitle();
   const { theme, toggleTheme } = useTheme();
-  const { user, isAdminLike } = useAuth();
+  const { user, isAdminLike, switchBranch } = useAuth();
   const {
     notifications,
     unreadCount,
@@ -102,6 +102,20 @@ export default function Header({ onOpenMobile }) {
       </div>
 
       <div className="flex items-center gap-1.5">
+        {user?.role === "admin" && user.branches?.length > 0 && (
+          <select
+            value={localStorage.getItem("bp_branch_id") || user.branches[0].id}
+            onChange={(event) => switchBranch(event.target.value)}
+            aria-label="Select office"
+            className="h-9 max-w-36 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-surface-darkAlt dark:text-slate-200"
+          >
+            {user.branches.map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branch.name}
+              </option>
+            ))}
+          </select>
+        )}
         {typeof window !== "undefined" &&
           "Notification" in window &&
           browserPermission === "default" && (

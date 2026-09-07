@@ -2,6 +2,22 @@
 create extension if not exists "pgcrypto";
 
 -- ------------------------------------------------------------
+-- BRANCHES (one portal, isolated office data)
+-- ------------------------------------------------------------
+create table if not exists branches (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  code text not null unique,
+  status text not null default 'active' check (status in ('active','inactive')),
+  created_at timestamptz not null default now()
+);
+
+insert into branches (name, code) values
+  ('Faisalabad', 'fsd'),
+  ('Karachi', 'khi')
+on conflict (code) do nothing;
+
+-- ------------------------------------------------------------
 -- USERS (login accounts, roles, permissions)
 -- ------------------------------------------------------------
 create table if not exists users (
@@ -27,6 +43,14 @@ create table if not exists users (
 -- Incremented whenever a password is changed or an account is disabled.
 -- This invalidates every JWT issued before that change.
 alter table users add column if not exists session_version integer not null default 0;
+alter table users add column if not exists default_branch_id uuid references branches(id);
+
+create table if not exists user_branch_access (
+  user_id uuid not null references users(id) on delete cascade,
+  branch_id uuid not null references branches(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, branch_id)
+);
 
 -- ------------------------------------------------------------
 -- EMPLOYEES (HR profile — separate from login so a profile can
@@ -75,6 +99,8 @@ create table if not exists attendance (
 alter table attendance add column if not exists deduction_percent numeric(5,2) not null default 0;
 alter table attendance add column if not exists check_in_time time;
 alter table attendance add column if not exists check_out_time time;
+alter table employees add column if not exists branch_id uuid references branches(id);
+alter table attendance add column if not exists branch_id uuid references branches(id);
 
 -- ------------------------------------------------------------
 -- LEAVES
@@ -90,6 +116,7 @@ create table if not exists leaves (
   status text not null default 'pending' check (status in ('pending','accepted','rejected')),
   created_at timestamptz not null default now()
 );
+alter table leaves add column if not exists branch_id uuid references branches(id);
 
 -- Keep existing databases in sync when the emergency leave option is introduced.
 alter table leaves drop constraint if exists leaves_leave_type_check;
@@ -117,6 +144,7 @@ create table if not exists payroll (
   created_at timestamptz not null default now(),
   unique (employee_id, month)
 );
+alter table payroll add column if not exists branch_id uuid references branches(id);
 
 -- ------------------------------------------------------------
 -- LEADS
@@ -135,6 +163,7 @@ create table if not exists leads (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table leads add column if not exists branch_id uuid references branches(id);
 
 -- ------------------------------------------------------------
 -- CUSTOMERS
@@ -157,6 +186,7 @@ create table if not exists customers (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table customers add column if not exists branch_id uuid references branches(id);
 
 -- ------------------------------------------------------------
 -- TASKS
@@ -174,6 +204,7 @@ create table if not exists tasks (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table tasks add column if not exists branch_id uuid references branches(id);
 
 -- ------------------------------------------------------------
 -- OBJECTIONS
@@ -190,6 +221,7 @@ create table if not exists objections (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table objections add column if not exists branch_id uuid references branches(id);
 
 -- ------------------------------------------------------------
 -- CHAT — channels (Team Chat) + direct messages
@@ -200,6 +232,7 @@ create table if not exists chat_channels (
   name text not null,
   departments text[] not null default '{}' -- empty = everyone
 );
+alter table chat_channels add column if not exists branch_id uuid references branches(id);
 
 insert into chat_channels (key, name, departments) values
   ('general', 'General', '{}'),
@@ -215,6 +248,7 @@ create table if not exists chat_groups (
   created_by uuid references users(id) on delete set null,
   created_at timestamptz not null default now()
 );
+alter table chat_groups add column if not exists branch_id uuid references branches(id);
 
 create table if not exists chat_group_members (
   group_id uuid not null references chat_groups(id) on delete cascade,
@@ -234,6 +268,7 @@ create table if not exists group_messages (
   deleted boolean not null default false,
   created_at timestamptz not null default now()
 );
+alter table group_messages add column if not exists branch_id uuid references branches(id);
 
 create table if not exists group_reads (
   user_id uuid not null references users(id) on delete cascade,
@@ -252,6 +287,7 @@ create table if not exists channel_messages (
   file_name text,
   created_at timestamptz not null default now()
 );
+alter table channel_messages add column if not exists branch_id uuid references branches(id);
 
 create table if not exists direct_messages (
   id uuid primary key default gen_random_uuid(),
@@ -267,6 +303,7 @@ create table if not exists direct_messages (
   status text not null default 'sent' check (status in ('sent','delivered','seen')),
   created_at timestamptz not null default now()
 );
+alter table direct_messages add column if not exists branch_id uuid references branches(id);
 
 alter table direct_messages add column if not exists call_session_id text;
 alter table channel_messages add column if not exists file_url text;
@@ -289,6 +326,30 @@ create table if not exists notifications (
   is_read boolean not null default false,
   created_at timestamptz not null default now()
 );
+alter table notifications add column if not exists branch_id uuid references branches(id);
+
+-- Existing records belong to the original Faisalabad office. New records
+-- are always assigned by the backend from the authenticated branch context.
+update employees set branch_id = (select id from branches where code = 'fsd') where branch_id is null;
+update attendance set branch_id = (select id from employees where employees.id = attendance.employee_id) where branch_id is null;
+update leaves set branch_id = (select id from employees where employees.id = leaves.employee_id) where branch_id is null;
+update payroll set branch_id = (select id from employees where employees.id = payroll.employee_id) where branch_id is null;
+update leads set branch_id = (select id from branches where code = 'fsd') where branch_id is null;
+update customers set branch_id = (select id from branches where code = 'fsd') where branch_id is null;
+update tasks set branch_id = (select id from branches where code = 'fsd') where branch_id is null;
+update objections set branch_id = (select id from branches where code = 'fsd') where branch_id is null;
+update chat_groups set branch_id = (select id from branches where code = 'fsd') where branch_id is null;
+update group_messages set branch_id = (select id from chat_groups where chat_groups.id = group_messages.group_id) where branch_id is null;
+update channel_messages set branch_id = (select id from branches where code = 'fsd') where branch_id is null;
+update direct_messages set branch_id = (select id from branches where code = 'fsd') where branch_id is null;
+update notifications set branch_id = (select id from branches where code = 'fsd') where branch_id is null;
+update users set default_branch_id = (select id from branches where code = 'fsd') where default_branch_id is null;
+insert into user_branch_access (user_id, branch_id)
+select id, (select id from branches where code = 'fsd') from users
+on conflict do nothing;
+insert into user_branch_access (user_id, branch_id)
+select id, (select id from branches where code = 'khi') from users where role = 'admin'
+on conflict do nothing;
 
 -- ------------------------------------------------------------
 -- Helpful indexes
@@ -299,6 +360,15 @@ create index if not exists idx_customers_assigned on customers(assigned_to);
 create index if not exists idx_tasks_assigned on tasks(assigned_to);
 create index if not exists idx_dm_pair on direct_messages(sender_id, receiver_id);
 create index if not exists idx_notifications_user on notifications(user_id, is_read);
+create index if not exists idx_employees_branch on employees(branch_id);
+create index if not exists idx_attendance_branch on attendance(branch_id);
+create index if not exists idx_leaves_branch on leaves(branch_id);
+create index if not exists idx_payroll_branch on payroll(branch_id);
+create index if not exists idx_leads_branch on leads(branch_id);
+create index if not exists idx_customers_branch on customers(branch_id);
+create index if not exists idx_tasks_branch on tasks(branch_id);
+create index if not exists idx_objections_branch on objections(branch_id);
+create index if not exists idx_notifications_branch on notifications(branch_id);
 
 -- Existing databases created before the delete-safe foreign keys above need
 -- these constraint updates applied once as well.

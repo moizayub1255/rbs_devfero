@@ -1,6 +1,7 @@
 const router = require("express").Router();
 const supabase = require("../config/supabase");
 const { requireAuth, requirePermission } = require("../middleware/auth");
+const { applyBranch, branchPayload } = require("../utils/branchContext");
 
 router.use(requireAuth, requirePermission("employees"));
 
@@ -11,6 +12,7 @@ router.get("/", async (req, res) => {
     .from("employees")
     .select("*")
     .order("created_at", { ascending: false });
+  query = applyBranch(query, req);
   if (search)
     query = query.or(
       `name.ilike.%${search}%,designation.ilike.%${search}%,department.ilike.%${search}%,email.ilike.%${search}%`,
@@ -26,6 +28,7 @@ router.get("/:id", async (req, res) => {
     .from("employees")
     .select("*")
     .eq("id", req.params.id)
+    .eq("branch_id", req.branchId)
     .single();
   if (error) return res.status(404).json({ message: "Employee not found" });
   res.json(data);
@@ -52,10 +55,11 @@ async function resolveUserLink(payload) {
 router.post("/", async (req, res) => {
   const payload = { ...req.body };
   payload.user_id = await resolveUserLink(payload);
+  const record = branchPayload(req, payload);
 
   const { data, error } = await supabase
     .from("employees")
-    .insert([payload])
+    .insert([record])
     .select()
     .single();
   if (error) return res.status(500).json({ message: error.message });
@@ -66,10 +70,12 @@ router.post("/", async (req, res) => {
 router.put("/:id", async (req, res) => {
   const updates = { ...req.body, updated_at: new Date().toISOString() };
   updates.user_id = updates.user_id || (await resolveUserLink(updates));
+  const scopedUpdates = branchPayload(req, updates);
   const { data, error } = await supabase
     .from("employees")
-    .update(updates)
+    .update(scopedUpdates)
     .eq("id", req.params.id)
+    .eq("branch_id", req.branchId)
     .select()
     .single();
   if (error) return res.status(500).json({ message: error.message });
@@ -82,6 +88,7 @@ router.delete("/:id", async (req, res) => {
     .from("employees")
     .update({ status: "resigned", updated_at: new Date().toISOString() })
     .eq("id", req.params.id)
+    .eq("branch_id", req.branchId)
     .select()
     .single();
   if (error) return res.status(500).json({ message: error.message });
@@ -90,7 +97,10 @@ router.delete("/:id", async (req, res) => {
 
 // GET /api/employees/export/csv
 router.get("/export/csv", async (req, res) => {
-  const { data, error } = await supabase.from("employees").select("*");
+  const { data, error } = await applyBranch(
+    supabase.from("employees").select("*"),
+    req,
+  );
   if (error) return res.status(500).json({ message: error.message });
   const headers = Object.keys(data[0] || { name: "", email: "" });
   const rows = data.map((row) =>
