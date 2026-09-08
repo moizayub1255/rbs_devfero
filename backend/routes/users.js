@@ -259,13 +259,23 @@ router.delete("/:id", requireRole("admin", "manager"), async (req, res) => {
 
 // GET /api/users/directory — lightweight list for chat/assignee dropdowns (any authed user)
 router.get("/directory/all", async (req, res) => {
+  const { data: branchUsers, error: accessError } = await supabase
+    .from("user_branch_access")
+    .select("user_id")
+    .eq("branch_id", branchId(req));
+  if (accessError)
+    return res.status(500).json({ message: accessError.message });
+
+  const userIds = (branchUsers || []).map((row) => row.user_id);
+  if (!userIds.length) return res.json([]);
+
   const { data, error } = await supabase
     .from("users")
     .select(
       "id, full_name, email, role, department, avatar_url, status, last_seen",
     )
     .eq("status", "active")
-    .eq("default_branch_id", branchId(req));
+    .in("id", userIds);
   if (error) return res.status(500).json({ message: error.message });
   res.json(data);
 });
