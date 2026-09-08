@@ -217,7 +217,7 @@ export default function Leads() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-4">
+      <div className="stat-grid">
         <StatCard
           icon={Target}
           label="Total"

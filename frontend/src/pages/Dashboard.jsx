@@ -43,7 +43,7 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="stat-grid">
         <StatCard
           icon={Target}
           label={isAdminLike ? "Total Leads" : "My Leads"}
