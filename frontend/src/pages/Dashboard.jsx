@@ -77,25 +77,27 @@ export default function Dashboard() {
           tone="royal"
         />
         {isAdminLike && (
-          <StatCard
-            icon={Users}
-            label="Team Size"
-            value={loading ? "—" : data.team_size}
-            tone="slate"
-          />
+          <>
+            <StatCard
+              icon={Users}
+              label="Team Size"
+              value={loading ? "—" : data.team_size}
+              tone="slate"
+            />
+            <StatCard
+              icon={UserCheck}
+              label="Present Today"
+              value={
+                loading
+                  ? "—"
+                  : data
+                    ? `${data.present_today}/${data.team_size}`
+                    : "—"
+              }
+              tone="green"
+            />
+          </>
         )}
-        <StatCard
-          icon={UserCheck}
-          label="Present Today"
-          value={
-            loading
-              ? "—"
-              : data
-                ? `${data.present_today}/${data.team_size}`
-                : "—"
-          }
-          tone="green"
-        />
       </div>
 
       <div className="grid lg:grid-cols-2 gap-5">
