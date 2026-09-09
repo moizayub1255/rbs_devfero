@@ -1,15 +1,21 @@
-import { Inbox } from 'lucide-react';
+import { Inbox } from "lucide-react";
 
 /**
  * columns: [{ key, header, render?(row) }]
  * rows: array of data objects
  * onRowClick: (row) => void
  */
-export default function DataTable({ columns, rows, onRowClick, loading, emptyText = 'No records yet' }) {
+export default function DataTable({
+  columns,
+  rows,
+  onRowClick,
+  loading,
+  emptyText = "No records yet",
+}) {
   return (
     <div className="table-wrap">
-      <div className="overflow-x-auto">
-        <table className="data-table">
+      <div className="min-w-0 overflow-x-auto">
+        <table className="data-table min-w-max">
           <thead>
             <tr>
               {columns.map((c) => (
@@ -19,7 +25,14 @@ export default function DataTable({ columns, rows, onRowClick, loading, emptyTex
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={columns.length} className="text-center py-10 text-slate-400">Loading…</td></tr>
+              <tr>
+                <td
+                  colSpan={columns.length}
+                  className="text-center py-10 text-slate-400"
+                >
+                  Loading…
+                </td>
+              </tr>
             )}
             {!loading && rows.length === 0 && (
               <tr>
@@ -31,13 +44,16 @@ export default function DataTable({ columns, rows, onRowClick, loading, emptyTex
                 </td>
               </tr>
             )}
-            {!loading && rows.map((row) => (
-              <tr key={row.id} onClick={() => onRowClick?.(row)}>
-                {columns.map((c) => (
-                  <td key={c.key}>{c.render ? c.render(row) : (row[c.key] ?? '—')}</td>
-                ))}
-              </tr>
-            ))}
+            {!loading &&
+              rows.map((row) => (
+                <tr key={row.id} onClick={() => onRowClick?.(row)}>
+                  {columns.map((c) => (
+                    <td key={c.key}>
+                      {c.render ? c.render(row) : (row[c.key] ?? "—")}
+                    </td>
+                  ))}
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>
