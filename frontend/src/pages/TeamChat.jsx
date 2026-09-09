@@ -845,14 +845,18 @@ export default function TeamChat() {
           >
             <ImageIcon size={18} />
           </button>
-          <input
+          <textarea
             className="input flex-1"
             placeholder="Type a message…"
             value={text}
             onChange={(e) => onTypingChange(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") send();
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
             }}
+            rows={1}
           />
           <button
             type="button"
