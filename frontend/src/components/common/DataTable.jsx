@@ -14,7 +14,7 @@ export default function DataTable({
 }) {
   return (
     <div className="table-wrap">
-      <div className="min-w-0 overflow-x-auto">
+      <div className="min-w-0 min-h-0 flex-1 overflow-x-auto overflow-y-auto">
         <table className="data-table min-w-max">
           <thead>
             <tr>

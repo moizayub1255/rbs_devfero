@@ -163,7 +163,7 @@ export default function Objections() {
   ];
 
   return (
-    <div>
+    <div className="flex h-full min-h-0 flex-col">
       <Toolbar
         search={search}
         onSearchChange={setSearch}
