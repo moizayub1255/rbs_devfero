@@ -25,7 +25,7 @@ router.post("/login", async (req, res) => {
     const { data: user, error } = await supabase
       .from("users")
       .select("*")
-      .ilike("email", email.trim())
+      .ilike("email", email.trim().toLowerCase())
       .single();
 
     if (error || !user)
@@ -41,13 +41,20 @@ router.post("/login", async (req, res) => {
     if (!match)
       return res.status(401).json({ message: "Invalid email or password" });
 
+    const presentedUser = await presentUser(user);
+    if (!presentedUser.branches.length) {
+      return res
+        .status(403)
+        .json({ message: "Your account is not assigned to an active office." });
+    }
+
     await supabase
       .from("users")
       .update({ last_seen: new Date().toISOString() })
       .eq("id", user.id);
 
     const token = signToken(user);
-    res.json({ token, user: await presentUser(user) });
+    res.json({ token, user: presentedUser });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Server error during login" });
