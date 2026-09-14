@@ -81,10 +81,17 @@ function normalizePayload(req, payload = {}) {
     }
   });
 
-  if (next.director_salary_suggestion !== undefined && next.director_salary_suggestion !== null) {
-    next.director_salary_suggestion = Number(next.director_salary_suggestion) || 0;
+  if (
+    next.director_salary_suggestion !== undefined &&
+    next.director_salary_suggestion !== null
+  ) {
+    next.director_salary_suggestion =
+      Number(next.director_salary_suggestion) || 0;
   }
-  if (next.final_suggested_salary !== undefined && next.final_suggested_salary !== null) {
+  if (
+    next.final_suggested_salary !== undefined &&
+    next.final_suggested_salary !== null
+  ) {
     next.final_suggested_salary = Number(next.final_suggested_salary) || 0;
   }
 
@@ -95,8 +102,10 @@ function normalizePayload(req, payload = {}) {
 router.use(requireAuth);
 
 router.get("/", async (req, res) => {
-  if (!['admin', 'manager'].includes(req.user.role)) {
-    return res.status(403).json({ message: "Access restricted to management/admin roles." });
+  if (!["admin", "manager"].includes(req.user.role)) {
+    return res
+      .status(403)
+      .json({ message: "Access restricted to management/admin roles." });
   }
 
   let query = supabase
@@ -112,8 +121,10 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  if (!['admin', 'manager'].includes(req.user.role)) {
-    return res.status(403).json({ message: "Access restricted to management/admin roles." });
+  if (!["admin", "manager"].includes(req.user.role)) {
+    return res
+      .status(403)
+      .json({ message: "Access restricted to management/admin roles." });
   }
 
   const payload = branchPayload(req, {
@@ -134,8 +145,10 @@ router.post("/", async (req, res) => {
 });
 
 router.put("/:id", async (req, res) => {
-  if (!['admin', 'manager'].includes(req.user.role)) {
-    return res.status(403).json({ message: "Access restricted to management/admin roles." });
+  if (!["admin", "manager"].includes(req.user.role)) {
+    return res
+      .status(403)
+      .json({ message: "Access restricted to management/admin roles." });
   }
 
   const { data: existing, error: existingError } = await applyBranch(
@@ -146,7 +159,8 @@ router.put("/:id", async (req, res) => {
   if (existingError && existingError.code !== "PGRST116") {
     return res.status(500).json({ message: existingError.message });
   }
-  if (!existing) return res.status(404).json({ message: "Candidate record not found" });
+  if (!existing)
+    return res.status(404).json({ message: "Candidate record not found" });
 
   const safePayload = normalizePayload(req, {
     ...existing,
@@ -168,7 +182,9 @@ router.put("/:id", async (req, res) => {
 
 router.delete("/:id", async (req, res) => {
   if (req.user.role !== "admin") {
-    return res.status(403).json({ message: "Only admin can delete evaluation records." });
+    return res
+      .status(403)
+      .json({ message: "Only admin can delete evaluation records." });
   }
 
   const { error } = await applyBranch(
