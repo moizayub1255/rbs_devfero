@@ -106,6 +106,13 @@ export const dashboardApi = {
   summary: () => api.get("/dashboard/summary"),
 };
 
+export const mockEvaluationApi = {
+  list: () => api.get("/mock-evaluation"),
+  create: (payload) => api.post("/mock-evaluation", payload),
+  update: (id, payload) => api.put(`/mock-evaluation/${id}`, payload),
+  remove: (id) => api.delete(`/mock-evaluation/${id}`),
+};
+
 export const uploadApi = {
   file: (file) => {
     const form = new FormData();
