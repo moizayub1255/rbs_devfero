@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Inbox } from "lucide-react";
 
 /**
@@ -12,9 +13,50 @@ export default function DataTable({
   loading,
   emptyText = "No records yet",
 }) {
+  const tableScrollRef = useRef(null);
+  const topScrollRef = useRef(null);
+  const [tableWidth, setTableWidth] = useState(0);
+
+  useEffect(() => {
+    const tableScroll = tableScrollRef.current;
+    const table = tableScroll?.querySelector("table");
+    if (!tableScroll || !table) return undefined;
+
+    const updateTableWidth = () => setTableWidth(table.scrollWidth);
+    updateTableWidth();
+
+    const resizeObserver = new ResizeObserver(updateTableWidth);
+    resizeObserver.observe(table);
+    return () => resizeObserver.disconnect();
+  }, [columns, rows, loading]);
+
+  const syncFromTop = (event) => {
+    if (tableScrollRef.current) {
+      tableScrollRef.current.scrollLeft = event.currentTarget.scrollLeft;
+    }
+  };
+
+  const syncFromTable = (event) => {
+    if (topScrollRef.current) {
+      topScrollRef.current.scrollLeft = event.currentTarget.scrollLeft;
+    }
+  };
+
   return (
     <div className="table-wrap">
-      <div className="min-w-0 min-h-0 flex-1 overflow-x-auto overflow-y-auto">
+      <div
+        ref={topScrollRef}
+        onScroll={syncFromTop}
+        className="shrink-0 overflow-x-auto overflow-y-hidden border-b border-slate-200/70 dark:border-white/5"
+        aria-label="Scroll table horizontally"
+      >
+        <div style={{ width: tableWidth || "100%", height: 1 }} />
+      </div>
+      <div
+        ref={tableScrollRef}
+        onScroll={syncFromTable}
+        className="min-w-0 min-h-0 flex-1 overflow-x-auto overflow-y-auto"
+      >
         <table className="data-table min-w-max">
           <thead>
             <tr>
