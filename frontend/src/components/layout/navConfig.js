@@ -51,6 +51,12 @@ export const adminNav = [
         icon: Wallet,
         perm: "payroll",
       },
+      {
+        label: "Mock Evaluations",
+        path: "/admin/mock-evaluations",
+        icon: ClipboardList,
+        perm: "mock_evaluations",
+      },
     ],
   },
   {

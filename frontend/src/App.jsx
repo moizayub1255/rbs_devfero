@@ -19,11 +19,12 @@ import Objections from "./pages/Objections";
 import TeamChat from "./pages/TeamChat";
 import Employees from "./pages/admin/Employees";
 import ManageLogins from "./pages/admin/ManageLogins";
+import MockEvaluation from "./pages/MockEvaluation";
 
-import { CallProvider } from './context/CallContext';
-import IncomingCallModal from './components/call/IncomingCallModal';
-import CallWindow from './components/call/CallWindow';
-import GroupCallBanner from './components/call/GroupCallBanner';
+import { CallProvider } from "./context/CallContext";
+import IncomingCallModal from "./components/call/IncomingCallModal";
+import CallWindow from "./components/call/CallWindow";
+import GroupCallBanner from "./components/call/GroupCallBanner";
 
 function RootRedirect() {
   const { user, loading, isAdminLike } = useAuth();
@@ -56,6 +57,7 @@ function AppRoutes() {
         <Route path="attendance" element={<Attendance />} />
         <Route path="leave" element={<Leave />} />
         <Route path="payroll" element={<Payroll />} />
+        <Route path="mock-evaluations" element={<MockEvaluation />} />
         <Route path="manage-logins" element={<ManageLogins />} />
         <Route path="leads" element={<Leads />} />
         <Route path="customers" element={<Customers />} />
@@ -97,14 +99,14 @@ export default function App() {
         <AuthProvider>
           <SocketProvider>
             <NotificationProvider>
-            <CallProvider>
-              <AppRoutes />
-              <ToastContainer />
-              <IncomingCallModal />
-              <CallWindow />
-              <GroupCallBanner />
-            </CallProvider>
-          </NotificationProvider>
+              <CallProvider>
+                <AppRoutes />
+                <ToastContainer />
+                <IncomingCallModal />
+                <CallWindow />
+                <GroupCallBanner />
+              </CallProvider>
+            </NotificationProvider>
           </SocketProvider>
         </AuthProvider>
       </BrowserRouter>

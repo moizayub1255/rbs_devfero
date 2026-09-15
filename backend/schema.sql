@@ -328,6 +328,39 @@ create table if not exists notifications (
 );
 alter table notifications add column if not exists branch_id uuid references branches(id);
 
+-- ------------------------------------------------------------
+-- MOCK EVALUATIONS (HR/Salman management + Admin final decision)
+-- ------------------------------------------------------------
+create table if not exists mock_candidates (
+  id uuid primary key default gen_random_uuid(),
+  sr_number integer,
+  date date,
+  name text,
+  mobile_number text,
+  opening_introduction text check (opening_introduction in ('Poor','Average','Good','Excellent')),
+  communication_skills text check (communication_skills in ('Poor','Average','Good','Excellent')),
+  english_fluency text check (english_fluency in ('Poor','Average','Good','Excellent')),
+  confidence_professionalism text check (confidence_professionalism in ('Poor','Average','Good','Excellent')),
+  listening_understanding text check (listening_understanding in ('Poor','Average','Good','Excellent')),
+  sales_pitch text check (sales_pitch in ('Poor','Average','Good','Excellent')),
+  customer_handling text check (customer_handling in ('Poor','Average','Good','Excellent')),
+  product_knowledge text check (product_knowledge in ('Poor','Average','Good','Excellent')),
+  closing_ability text check (closing_ability in ('Poor','Average','Good','Excellent')),
+  director_decision text check (director_decision in ('Reject','Hold','Hire')),
+  director_salary_suggestion numeric(12,2) default 0,
+  director_remarks text,
+  final_verdict text check (final_verdict in ('Reject','Hold','Hire')),
+  final_suggested_salary numeric(12,2) default 0,
+  final_remarks text,
+  created_by uuid references users(id) on delete set null,
+  branch_id uuid references branches(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_mock_candidates_branch on mock_candidates(branch_id);
+create index if not exists idx_mock_candidates_created_by on mock_candidates(created_by);
+
 -- Existing records belong to the original Faisalabad office. New records
 -- are always assigned by the backend from the authenticated branch context.
 update employees set branch_id = (select id from branches where code = 'fsd') where branch_id is null;

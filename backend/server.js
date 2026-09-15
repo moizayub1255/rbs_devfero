@@ -28,6 +28,7 @@ app.use("/api/objections", require("./routes/objections"));
 app.use("/api/chat", require("./routes/chat"));
 app.use("/api/notifications", require("./routes/notifications"));
 app.use("/api/dashboard", require("./routes/dashboard"));
+app.use("/api/mock-evaluation", require("./routes/mockEvaluation"));
 app.use("/api/upload", require("./routes/upload"));
 app.use("/api/call", require("./routes/call"));
 app.use("/api/branches", require("./routes/branches"));
