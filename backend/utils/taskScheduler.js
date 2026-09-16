@@ -47,7 +47,7 @@ async function notifyTask(io, task, kind) {
         notifyUser(io, userId, {
           type: "task_overdue",
           title: "Task overdue by 10 minutes",
-          message: `Due time ended 10 minutes ago and status is still not completed: ${task.description}`,
+          message: `${task.assignee?.full_name || "Assigned employee"}: ${task.description}`,
           related_id: task.id,
           branch_id: task.branch_id,
         }),
@@ -60,7 +60,7 @@ async function processTasks(io, now = new Date()) {
   const { data: tasks, error } = await supabase
     .from("tasks")
     .select(
-      "id, description, assigned_to, due_date, due_time, status, branch_id, reminder_sent, overdue_notified",
+      "id, description, assigned_to, assignee:assigned_to(full_name), due_date, due_time, status, branch_id, reminder_sent, overdue_notified",
     )
     .neq("status", "completed")
     .not("due_date", "is", null)
