@@ -60,6 +60,14 @@ router.put("/:id", async (req, res) => {
     ...req.body,
     updated_at: new Date().toISOString(),
   });
+  if (
+    Object.hasOwn(req.body, "due_date") ||
+    Object.hasOwn(req.body, "due_time")
+  ) {
+    updates.reminder_sent = false;
+    updates.overdue_notified = false;
+  }
+  if (req.body.status === "completed") updates.overdue_notified = false;
   const { data, error } = await supabase
     .from("tasks")
     .update(updates)

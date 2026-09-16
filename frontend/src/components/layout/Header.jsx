@@ -75,6 +75,8 @@ export default function Header({ onOpenMobile }) {
         break;
       case "task":
       case "task_due":
+      case "task_reminder":
+      case "task_overdue":
         navigate(`${base}/tasks`);
         break;
       case "leave":

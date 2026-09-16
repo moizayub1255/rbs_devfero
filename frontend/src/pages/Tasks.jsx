@@ -138,6 +138,11 @@ export default function Tasks() {
     { key: "team", header: "Team" },
     { key: "due_date", header: "Due Date" },
     {
+      key: "due_time",
+      header: "Due Time",
+      render: (r) => r.due_time?.slice(0, 5) || "-",
+    },
+    {
       key: "priority",
       header: "Priority",
       render: (r) => <Badge status={r.priority} />,
@@ -172,6 +177,7 @@ export default function Tasks() {
       "Assigned To",
       "Team",
       "Due Date",
+      "Due Time",
       "Priority",
       "Status",
     ];
@@ -181,6 +187,7 @@ export default function Tasks() {
         r.assignee?.full_name,
         r.team,
         r.due_date,
+        r.due_time?.slice(0, 5),
         r.priority,
         r.status,
       ]

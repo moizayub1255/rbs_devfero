@@ -198,13 +198,19 @@ create table if not exists tasks (
   assigned_by uuid references users(id) on delete set null,
   team text,
   due_date date,
+  due_time time,
   priority text not null default 'medium' check (priority in ('low','medium','high')),
   status text not null default 'not_started' check (status in ('not_started','in_progress','completed')),
   notes text,
+  reminder_sent boolean not null default false,
+  overdue_notified boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 alter table tasks add column if not exists branch_id uuid references branches(id);
+alter table tasks add column if not exists due_time time;
+alter table tasks add column if not exists reminder_sent boolean not null default false;
+alter table tasks add column if not exists overdue_notified boolean not null default false;
 
 -- ------------------------------------------------------------
 -- OBJECTIONS

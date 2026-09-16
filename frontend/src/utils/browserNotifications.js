@@ -6,6 +6,8 @@ export function buildNotificationUrl(notification, basePath = "/employee") {
       return `${basePath}/chat?dm=${notification.related_id || notification.user_id || ""}`;
     case "task":
     case "task_due":
+    case "task_reminder":
+    case "task_overdue":
       return `${basePath}/tasks`;
     case "leave":
       return `${basePath}/leave`;
