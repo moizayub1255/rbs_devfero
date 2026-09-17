@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { format } from "date-fns";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { SocketProvider } from "./context/SocketContext";
 import { NotificationProvider } from "./context/NotificationContext";
@@ -25,6 +27,59 @@ import { CallProvider } from "./context/CallContext";
 import IncomingCallModal from "./components/call/IncomingCallModal";
 import CallWindow from "./components/call/CallWindow";
 import GroupCallBanner from "./components/call/GroupCallBanner";
+import { attendanceApi } from "./services/endpoints";
+
+function AttendanceCloseGuard() {
+  const { user } = useAuth();
+  const [requiresCheckout, setRequiresCheckout] = useState(false);
+
+  useEffect(() => {
+    if (!user || ["admin", "manager"].includes(user.role)) {
+      setRequiresCheckout(false);
+      return undefined;
+    }
+
+    let active = true;
+    const refresh = async () => {
+      try {
+        const today = format(new Date(), "yyyy-MM-dd");
+        const { data } = await attendanceApi.list({
+          start_date: today,
+          end_date: today,
+        });
+        if (active) {
+          setRequiresCheckout(
+            Array.isArray(data) &&
+              data.some((record) => !record.check_out_time),
+          );
+        }
+      } catch {
+        // Do not block the employee when attendance status cannot be checked.
+      }
+    };
+
+    refresh();
+    window.addEventListener("attendance:changed", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("attendance:changed", refresh);
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!requiresCheckout) return undefined;
+
+    const preventClose = (event) => {
+      event.preventDefault();
+      event.returnValue = "Please check out before closing the portal.";
+    };
+
+    window.addEventListener("beforeunload", preventClose);
+    return () => window.removeEventListener("beforeunload", preventClose);
+  }, [requiresCheckout]);
+
+  return null;
+}
 
 function RootRedirect() {
   const { user, loading, isAdminLike } = useAuth();
@@ -101,6 +156,7 @@ export default function App() {
             <NotificationProvider>
               <CallProvider>
                 <AppRoutes />
+                <AttendanceCloseGuard />
                 <ToastContainer />
                 <IncomingCallModal />
                 <CallWindow />

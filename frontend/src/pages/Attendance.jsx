@@ -111,6 +111,7 @@ export default function Attendance() {
       setModalOpen(false);
       load();
       loadGrid();
+      window.dispatchEvent(new Event("attendance:changed"));
       pushToast({
         title: "Attendance",
         message:
