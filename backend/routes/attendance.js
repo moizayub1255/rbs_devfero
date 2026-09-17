@@ -336,6 +336,7 @@ router.post("/", async (req, res) => {
         title: "Attendance marked",
         message: `Your attendance for ${data.date} was marked as "${data.status}".`,
         related_id: data.id,
+        branch_id: req.branchId,
       });
     }
 

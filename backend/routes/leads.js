@@ -43,6 +43,7 @@ async function maybeCreateKeywordTask(lead, req, oldNotes = "") {
       title: "New task auto-created from a lead",
       message: task.description,
       related_id: task.id,
+      branch_id: task.branch_id,
     });
   }
 }
@@ -73,6 +74,7 @@ async function maybeCreateCallbackTask(lead, req, oldCallbackDate) {
       title: "Callback scheduled",
       message: task.description,
       related_id: task.id,
+      branch_id: task.branch_id,
     });
   }
 }

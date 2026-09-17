@@ -49,6 +49,7 @@ router.post("/", async (req, res) => {
       title: "New task assigned",
       message: data.description,
       related_id: data.id,
+      branch_id: data.branch_id,
     });
   }
   res.status(201).json(data);

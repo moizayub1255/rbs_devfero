@@ -63,6 +63,9 @@ export function NotificationProvider({ children }) {
   useEffect(() => {
     if (!socket) return;
     const handler = (n) => {
+      const activeBranchId =
+        localStorage.getItem("bp_branch_id") || user?.default_branch_id;
+      if (n.branch_id && n.branch_id !== activeBranchId) return;
       setNotifications((prev) => [n, ...prev]);
       playNotificationSound();
       pushToast({ title: n.title, message: n.message, tone: "info" });
@@ -85,7 +88,7 @@ export function NotificationProvider({ children }) {
     };
     socket.on("notification:new", handler);
     return () => socket.off("notification:new", handler);
-  }, [socket, pushToast, isAdminLike]);
+  }, [socket, pushToast, isAdminLike, user?.default_branch_id]);
 
   const markRead = async (id) => {
     setNotifications((prev) =>

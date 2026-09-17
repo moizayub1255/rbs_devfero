@@ -1,9 +1,31 @@
 const router = require("express").Router();
 const supabase = require("../config/supabase");
 const { requireAuth, requirePermission } = require("../middleware/auth");
-const { applyBranch, branchPayload } = require("../utils/branchContext");
+const {
+  applyBranch,
+  branchPayload,
+  branchId,
+} = require("../utils/branchContext");
 
 router.use(requireAuth, requirePermission("team_chat"));
+
+async function getGroupAccess(req, groupId) {
+  const { data: group, error: groupError } = await supabase
+    .from("chat_groups")
+    .select("*")
+    .eq("id", groupId)
+    .eq("branch_id", branchId(req))
+    .maybeSingle();
+  if (groupError || !group) return { group: null, member: false };
+
+  const { data: member, error: memberError } = await supabase
+    .from("chat_group_members")
+    .select("group_id")
+    .eq("group_id", groupId)
+    .eq("user_id", req.user.id)
+    .maybeSingle();
+  return { group, member: !memberError && Boolean(member) };
+}
 
 // GET /api/chat/channels — only channels visible to this user's department/role
 router.get("/channels", async (req, res) => {
@@ -122,6 +144,19 @@ router.post("/groups", async (req, res) => {
       .json({ message: "Only Management can create groups" });
 
   const { name, member_ids = [] } = req.body;
+  const uniqueMemberIds = [...new Set([...member_ids, req.user.id])];
+  const { data: branchMembers, error: branchMembersError } = await supabase
+    .from("user_branch_access")
+    .select("user_id")
+    .eq("branch_id", branchId(req))
+    .in("user_id", uniqueMemberIds);
+  if (branchMembersError)
+    return res.status(500).json({ message: branchMembersError.message });
+  if ((branchMembers || []).length !== uniqueMemberIds.length)
+    return res
+      .status(400)
+      .json({ message: "All group members must belong to the active office." });
+
   const { data: group, error } = await supabase
     .from("chat_groups")
     .insert([branchPayload(req, { name, created_by: req.user.id })])
@@ -129,7 +164,7 @@ router.post("/groups", async (req, res) => {
     .single();
   if (error) return res.status(500).json({ message: error.message });
 
-  const members = [...new Set([...member_ids, req.user.id])].map((user_id) => ({
+  const members = uniqueMemberIds.map((user_id) => ({
     group_id: group.id,
     user_id,
   }));
@@ -140,6 +175,9 @@ router.post("/groups", async (req, res) => {
 
 // GET /api/chat/groups/:id/messages
 router.get("/groups/:id/messages", async (req, res) => {
+  const { group, member } = await getGroupAccess(req, req.params.id);
+  if (!group || !member)
+    return res.status(404).json({ message: "Group not found" });
   const { data, error } = await applyBranch(
     supabase
       .from("group_messages")
@@ -195,8 +233,11 @@ router.get("/unread", async (req, res) => {
 
   const { data: myGroups } = await supabase
     .from("chat_group_members")
-    .select("group_id")
+    .select("group_id, chat_groups!inner(branch_id)")
     .eq("user_id", req.user.id);
+  const branchGroupIds = (myGroups || [])
+    .filter((row) => row.chat_groups?.branch_id === branchId(req))
+    .map((row) => row.group_id);
   const { data: groupReads } = await supabase
     .from("group_reads")
     .select("group_id, last_read_at")
@@ -206,18 +247,18 @@ router.get("/unread", async (req, res) => {
   );
 
   const groupCounts = {};
-  for (const g of myGroups || []) {
-    const since = groupReadMap[g.group_id] || "1970-01-01";
+  for (const groupId of branchGroupIds) {
+    const since = groupReadMap[groupId] || "1970-01-01";
     const { count } = await applyBranch(
       supabase
         .from("group_messages")
         .select("*", { count: "exact", head: true })
-        .eq("group_id", g.group_id)
+        .eq("group_id", groupId)
         .gt("created_at", since)
         .neq("sender_id", req.user.id),
       req,
     );
-    groupCounts[g.group_id] = count || 0;
+    groupCounts[groupId] = count || 0;
   }
 
   const { data: unreadDms } = await applyBranch(
@@ -238,35 +279,34 @@ router.get("/unread", async (req, res) => {
 
 // POST /api/chat/channels/:id/read
 router.post("/channels/:id/read", async (req, res) => {
-  await supabase
-    .from("channel_reads")
-    .upsert(
-      [
-        {
-          user_id: req.user.id,
-          channel_id: req.params.id,
-          last_read_at: new Date().toISOString(),
-        },
-      ],
-      { onConflict: "user_id,channel_id" },
-    );
+  await supabase.from("channel_reads").upsert(
+    [
+      {
+        user_id: req.user.id,
+        channel_id: req.params.id,
+        last_read_at: new Date().toISOString(),
+      },
+    ],
+    { onConflict: "user_id,channel_id" },
+  );
   res.json({ message: "ok" });
 });
 
 // POST /api/chat/groups/:id/read
 router.post("/groups/:id/read", async (req, res) => {
-  await supabase
-    .from("group_reads")
-    .upsert(
-      [
-        {
-          user_id: req.user.id,
-          group_id: req.params.id,
-          last_read_at: new Date().toISOString(),
-        },
-      ],
-      { onConflict: "user_id,group_id" },
-    );
+  const { group, member } = await getGroupAccess(req, req.params.id);
+  if (!group || !member)
+    return res.status(404).json({ message: "Group not found" });
+  await supabase.from("group_reads").upsert(
+    [
+      {
+        user_id: req.user.id,
+        group_id: req.params.id,
+        last_read_at: new Date().toISOString(),
+      },
+    ],
+    { onConflict: "user_id,group_id" },
+  );
   res.json({ message: "ok" });
 });
 

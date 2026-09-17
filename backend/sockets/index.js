@@ -49,6 +49,24 @@ function initSockets(io) {
       return Boolean(data);
     };
 
+    const getGroupAccess = async (groupId) => {
+      if (!groupId) return null;
+      const { data: group } = await supabase
+        .from("chat_groups")
+        .select("id, branch_id")
+        .eq("id", groupId)
+        .eq("branch_id", socket.user.branch_id)
+        .maybeSingle();
+      if (!group) return null;
+      const { data: member } = await supabase
+        .from("chat_group_members")
+        .select("group_id")
+        .eq("group_id", groupId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      return member ? group : null;
+    };
+
     const sessionCheck = setInterval(async () => {
       const { data: user } = await supabase
         .from("users")
@@ -125,27 +143,34 @@ function initSockets(io) {
             .neq("id", userId)
             .eq("status", "active");
           const { data: candidates } = await recipientsQuery;
-          const recipients = (candidates || []).filter(
-            (u) =>
-              channel.departments.length === 0 ||
-              ["admin", "manager"].includes(u.role) ||
-              channel.departments.includes(u.department),
-          );
+          const recipients = [];
+          for (const candidate of candidates || []) {
+            if (
+              (channel.departments.length === 0 ||
+                ["admin", "manager"].includes(candidate.role) ||
+                channel.departments.includes(candidate.department)) &&
+              (await canUseBranch(candidate.id))
+            ) {
+              recipients.push(candidate);
+            }
+          }
           for (const r of recipients) {
             await notifyUser(io, r.id, {
               type: "channel_message",
               title: `New message in #${channel.name}`,
               message: `${me?.full_name || "Someone"}: ${content ? content.slice(0, 80) : "📎 sent an image"}`,
               related_id: channelId,
+              branch_id: socket.user.branch_id,
             });
           }
         }
       },
     );
 
-    socket.on("group:join", (groupId) =>
-      socket.join(`group:${socket.user.branch_id}:${groupId}`),
-    );
+    socket.on("group:join", async (groupId) => {
+      if (await getGroupAccess(groupId))
+        socket.join(`group:${socket.user.branch_id}:${groupId}`);
+    });
     socket.on("group:leave", (groupId) =>
       socket.leave(`group:${socket.user.branch_id}:${groupId}`),
     );
@@ -153,6 +178,8 @@ function initSockets(io) {
     socket.on(
       "group:message",
       async ({ groupId, content, imageUrl, fileUrl, fileName }, ack) => {
+        if (!(await getGroupAccess(groupId)))
+          return ack && ack({ error: "Group is outside the active office." });
         const { data, error } = await supabase
           .from("group_messages")
           .insert([
@@ -181,22 +208,36 @@ function initSockets(io) {
           .eq("group_id", groupId)
           .neq("user_id", userId);
         for (const m of members || []) {
+          if (!(await canUseBranch(m.user_id))) continue;
           await notifyUser(io, m.user_id, {
             type: "group_message",
             title: "New group message",
             message: `${me?.full_name}: ${content ? content.slice(0, 80) : "📎 sent an attachment"}`,
             related_id: groupId,
+            branch_id: socket.user.branch_id,
           });
         }
       },
     );
 
     socket.on("group:message:edit", async ({ messageId, content }) => {
+      const group = await getGroupAccess(
+        (
+          await supabase
+            .from("group_messages")
+            .select("group_id")
+            .eq("id", messageId)
+            .eq("branch_id", socket.user.branch_id)
+            .maybeSingle()
+        ).data?.group_id,
+      );
+      if (!group) return;
       const { data } = await supabase
         .from("group_messages")
         .update({ content, edited: true })
         .eq("id", messageId)
         .eq("sender_id", userId)
+        .eq("branch_id", socket.user.branch_id)
         .select()
         .single();
       if (data)
@@ -207,6 +248,17 @@ function initSockets(io) {
     });
 
     socket.on("group:message:delete", async ({ messageId }) => {
+      const group = await getGroupAccess(
+        (
+          await supabase
+            .from("group_messages")
+            .select("group_id")
+            .eq("id", messageId)
+            .eq("branch_id", socket.user.branch_id)
+            .maybeSingle()
+        ).data?.group_id,
+      );
+      if (!group) return;
       const { data } = await supabase
         .from("group_messages")
         .update({
@@ -218,6 +270,7 @@ function initSockets(io) {
         })
         .eq("id", messageId)
         .eq("sender_id", userId)
+        .eq("branch_id", socket.user.branch_id)
         .select()
         .single();
       if (data)
@@ -264,6 +317,7 @@ function initSockets(io) {
             .update({ status: "delivered" })
             .eq("sender_id", userId)
             .eq("receiver_id", receiverId)
+            .eq("branch_id", socket.user.branch_id)
             .neq("status", "seen");
           data.status = "delivered";
         }
@@ -277,6 +331,7 @@ function initSockets(io) {
           title: `New message from ${me?.full_name || "a teammate"}`,
           message: content ? content.slice(0, 80) : "📎 sent an image",
           related_id: userId,
+          branch_id: socket.user.branch_id,
         });
       },
     );
@@ -291,6 +346,7 @@ function initSockets(io) {
         .update({ status: "seen" })
         .eq("sender_id", otherUserId)
         .eq("receiver_id", userId)
+        .eq("branch_id", socket.user.branch_id)
         .neq("status", "seen");
       io.to(`user:${otherUserId}`).emit("dm:seen", { by: userId });
     });
@@ -359,6 +415,7 @@ function initSockets(io) {
         title: `Incoming ${callType || "call"} from ${me?.full_name || "Someone"}`,
         message: "Tap to open the chat and answer the call.",
         related_id: userId,
+        branch_id: socket.user.branch_id,
       });
     });
 
@@ -383,6 +440,7 @@ function initSockets(io) {
         title: `Missed call from ${me?.full_name || "Someone"}`,
         message: "The call was not answered.",
         related_id: userId,
+        branch_id: socket.user.branch_id,
       });
     });
 
@@ -404,17 +462,20 @@ function initSockets(io) {
           title: `Call ended with ${me?.full_name || "a teammate"}`,
           message: "The call has ended.",
           related_id: userId,
+          branch_id: socket.user.branch_id,
         });
       }
     });
 
     socket.on("group:call:start", async ({ groupId, roomName, callType }) => {
+      if (!(await getGroupAccess(groupId))) return;
       const { data: members } = await supabase
         .from("chat_group_members")
         .select("user_id")
         .eq("group_id", groupId)
         .neq("user_id", userId);
       for (const m of members || []) {
+        if (!(await canUseBranch(m.user_id))) continue;
         io.to(`user:${m.user_id}`).emit("group:call:started", {
           groupId,
           roomName,
@@ -470,6 +531,7 @@ function initSockets(io) {
           .update({ content, edited: true })
           .eq("id", messageId)
           .eq("sender_id", userId)
+          .eq("branch_id", socket.user.branch_id)
           .select()
           .single();
         if (data) {
@@ -491,6 +553,7 @@ function initSockets(io) {
         })
         .eq("id", messageId)
         .eq("sender_id", userId)
+        .eq("branch_id", socket.user.branch_id)
         .select()
         .single();
       if (data) {

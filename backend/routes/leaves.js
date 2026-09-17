@@ -167,6 +167,7 @@ router.post("/", async (req, res) => {
           : "New leave request",
       message: `${data.employees?.name || req.user.full_name} requested ${leave_type} leave from ${start_date} to ${end_date}.`,
       related_id: data.id,
+      branch_id: req.branchId,
     });
   }
 
@@ -193,6 +194,7 @@ router.patch("/:id", async (req, res) => {
       title: `Leave request ${status}`,
       message: `Your leave request has been ${status}.`,
       related_id: data.id,
+      branch_id: req.branchId,
     });
   }
   res.json(data);
