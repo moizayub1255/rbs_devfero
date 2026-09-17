@@ -146,6 +146,22 @@ router.put("/:id", async (req, res) => {
   res.json(data);
 });
 
+// DELETE /api/payroll/:id — admins can permanently remove a payroll record
+router.delete("/:id", async (req, res) => {
+  if (req.user.role !== "admin")
+    return res
+      .status(403)
+      .json({ message: "Only admins can delete payroll records" });
+
+  const { error } = await supabase
+    .from("payroll")
+    .delete()
+    .eq("id", req.params.id)
+    .eq("branch_id", req.branchId);
+  if (error) return res.status(500).json({ message: error.message });
+  res.status(204).send();
+});
+
 // Employee updates ONLY their own note, on their own payroll row
 router.patch("/:id/note", async (req, res) => {
   const { employee_note } = req.body;

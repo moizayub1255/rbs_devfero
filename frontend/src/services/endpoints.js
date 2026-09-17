@@ -42,6 +42,7 @@ export const leavesApi = {
   list: () => api.get("/leaves"),
   request: (payload) => api.post("/leaves", payload),
   setStatus: (id, status) => api.patch(`/leaves/${id}`, { status }),
+  remove: (id) => api.delete(`/leaves/${id}`),
 };
 
 export const payrollApi = {
@@ -50,6 +51,7 @@ export const payrollApi = {
   update: (id, payload) => api.put(`/payroll/${id}`, payload),
   updateNote: (id, employee_note) =>
     api.patch(`/payroll/${id}/note`, { employee_note }),
+  remove: (id) => api.delete(`/payroll/${id}`),
   exportCsvUrl: () => `${api.defaults.baseURL}/payroll/export/csv`,
 };
 

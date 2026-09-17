@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pencil, Download, StickyNote } from "lucide-react";
+import { Pencil, Download, StickyNote, Trash2 } from "lucide-react";
 import { payrollApi, employeesApi } from "../services/endpoints";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
@@ -9,6 +9,7 @@ import DataTable from "../components/common/DataTable";
 import Toolbar from "../components/common/Toolbar";
 import Modal from "../components/common/Modal";
 import Badge from "../components/common/Badge";
+import ConfirmDialog from "../components/common/ConfirmDialog";
 
 const emptyForm = {
   employee_id: "",
@@ -37,7 +38,7 @@ const formatDate = (value) => {
 };
 
 export default function Payroll() {
-  const { isAdminLike } = useAuth();
+  const { isAdminLike, user } = useAuth();
   const { pushToast } = useNotifications();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -49,6 +50,7 @@ export default function Payroll() {
   const [noteRow, setNoteRow] = useState(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [deleteRow, setDeleteRow] = useState(null);
 
   const load = () => {
     setLoading(true);
@@ -152,6 +154,25 @@ export default function Payroll() {
     }
   };
 
+  const removePayroll = async () => {
+    try {
+      await payrollApi.remove(deleteRow.id);
+      pushToast({
+        title: "Payroll Deleted",
+        message: "The payroll record was permanently deleted.",
+        tone: "success",
+      });
+      setDeleteRow(null);
+      load();
+    } catch (err) {
+      pushToast({
+        title: "Delete Error",
+        message: getErrorMessage(err),
+        tone: "danger",
+      });
+    }
+  };
+
   const columns = [
     ...(isAdminLike
       ? [{ key: "name", header: "Employee", render: (r) => r.employees?.name }]
@@ -204,6 +225,15 @@ export default function Payroll() {
               <Pencil size={15} />
             </button>
           )}
+          {user?.role === "admin" && (
+            <button
+              className="btn-ghost !p-2 text-red-500"
+              title="Delete permanently"
+              onClick={() => setDeleteRow(r)}
+            >
+              <Trash2 size={15} />
+            </button>
+          )}
           {!isAdminLike && (
             <button
               className="btn-ghost !p-2"
@@ -233,6 +263,14 @@ export default function Payroll() {
         rows={rows}
         loading={loading}
         emptyText="No payroll records yet"
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteRow)}
+        title="Delete payroll record?"
+        message="This payroll record will be permanently deleted and cannot be recovered."
+        onCancel={() => setDeleteRow(null)}
+        onConfirm={removePayroll}
       />
 
       <Modal

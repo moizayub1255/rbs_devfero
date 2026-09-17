@@ -200,4 +200,19 @@ router.patch("/:id", async (req, res) => {
   res.json(data);
 });
 
+// DELETE /api/leaves/:id — admins can permanently remove a leave request
+router.delete("/:id", async (req, res) => {
+  if (req.user.role !== "admin")
+    return res
+      .status(403)
+      .json({ message: "Only admins can delete leave requests" });
+
+  const { error } = await applyBranch(
+    supabase.from("leaves").delete().eq("id", req.params.id),
+    req,
+  );
+  if (error) return res.status(500).json({ message: error.message });
+  res.status(204).send();
+});
+
 module.exports = router;

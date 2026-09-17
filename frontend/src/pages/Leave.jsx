@@ -5,6 +5,7 @@ import {
   Check,
   Clock3,
   Plus,
+  Trash2,
   X,
 } from "lucide-react";
 import { leavesApi } from "../services/endpoints";
@@ -14,6 +15,7 @@ import { getErrorMessage } from "../utils/apiError";
 import DataTable from "../components/common/DataTable";
 import Modal from "../components/common/Modal";
 import Badge from "../components/common/Badge";
+import ConfirmDialog from "../components/common/ConfirmDialog";
 import { useSocket } from "../context/SocketContext";
 
 const LEAVE_TYPES = [
@@ -36,11 +38,12 @@ const PLANNED_LEAVE_TYPES = new Set(["annual", "casual", "unpaid"]);
 const toDateInputValue = (date) => date.toISOString().slice(0, 10);
 
 export default function Leave() {
-  const { isAdminLike } = useAuth();
+  const { isAdminLike, user } = useAuth();
   const { pushToast } = useNotifications();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteRow, setDeleteRow] = useState(null);
   const [form, setForm] = useState({
     leave_type: "annual",
     start_date: "",
@@ -115,6 +118,25 @@ export default function Leave() {
     }
   };
 
+  const removeLeave = async () => {
+    try {
+      await leavesApi.remove(deleteRow.id);
+      pushToast({
+        title: "Leave Deleted",
+        message: "The leave request was permanently deleted.",
+        tone: "success",
+      });
+      setDeleteRow(null);
+      load();
+    } catch (err) {
+      pushToast({
+        title: "Delete Error",
+        message: getErrorMessage(err),
+        tone: "danger",
+      });
+    }
+  };
+
   const columns = [
     ...(isAdminLike
       ? [{ key: "name", header: "Employee", render: (r) => r.employees?.name }]
@@ -151,9 +173,32 @@ export default function Leave() {
                   </button>
                   <button
                     className="btn-ghost !p-2 text-red-500"
+                    title="Reject"
                     onClick={() => setStatus(r.id, "rejected")}
                   >
                     <X size={15} />
+                  </button>
+                  {user?.role === "admin" && (
+                    <button
+                      className="btn-ghost !p-2 text-red-500"
+                      title="Delete permanently"
+                      onClick={() => setDeleteRow(r)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  )}
+                </div>
+              ) : user?.role === "admin" ? (
+                <div
+                  className="flex gap-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    className="btn-ghost !p-2 text-red-500"
+                    title="Delete permanently"
+                    onClick={() => setDeleteRow(r)}
+                  >
+                    <Trash2 size={15} />
                   </button>
                 </div>
               ) : null,
@@ -229,6 +274,14 @@ export default function Leave() {
         rows={rows}
         loading={loading}
         emptyText="No leave requests yet"
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteRow)}
+        title="Delete leave request?"
+        message="This leave request will be permanently deleted and cannot be recovered."
+        onCancel={() => setDeleteRow(null)}
+        onConfirm={removeLeave}
       />
 
       <Modal
