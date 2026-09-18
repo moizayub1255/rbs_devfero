@@ -2,6 +2,15 @@ const supabase = require("../config/supabase");
 const { notifyUser } = require("./notify");
 
 const MINUTE = 60 * 1000;
+const ABSENCE_CUTOFF_HOUR = 13;
+const ABSENCE_NOTE = "Attendance not marked by employee";
+
+function localDate(now) {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 function taskDueAt(task) {
   if (!task.due_date || !task.due_time) return null;
@@ -90,13 +99,54 @@ async function processTasks(io, now = new Date()) {
   }
 }
 
+async function markUnmarkedEmployeesAbsent(now = new Date()) {
+  if (now.getHours() < ABSENCE_CUTOFF_HOUR) return;
+
+  const date = localDate(now);
+  const { data: employees, error: employeeError } = await supabase
+    .from("employees")
+    .select("id, branch_id")
+    .eq("status", "active")
+    .not("branch_id", "is", null);
+  if (employeeError) throw employeeError;
+
+  const { data: existing, error: attendanceError } = await supabase
+    .from("attendance")
+    .select("employee_id")
+    .eq("date", date);
+  if (attendanceError) throw attendanceError;
+
+  const markedEmployeeIds = new Set(
+    (existing || []).map((record) => record.employee_id),
+  );
+  const missingRecords = (employees || [])
+    .filter((employee) => !markedEmployeeIds.has(employee.id))
+    .map((employee) => ({
+      employee_id: employee.id,
+      branch_id: employee.branch_id,
+      date,
+      time: null,
+      check_in_time: null,
+      check_out_time: null,
+      status: "absent",
+      deduction_percent: 100,
+      notes: ABSENCE_NOTE,
+      marked_by: null,
+    }));
+
+  for (const record of missingRecords) {
+    const { error } = await supabase.from("attendance").insert(record);
+    if (error && error.code !== "23505") throw error;
+  }
+}
+
 function startTaskScheduler(io) {
-  processTasks(io).catch((err) =>
+  Promise.all([processTasks(io), markUnmarkedEmployeesAbsent()]).catch((err) =>
     console.error("[taskScheduler]", err.message),
   );
   setInterval(() => {
-    processTasks(io).catch((err) =>
-      console.error("[taskScheduler]", err.message),
+    Promise.all([processTasks(io), markUnmarkedEmployeesAbsent()]).catch(
+      (err) => console.error("[taskScheduler]", err.message),
     );
   }, MINUTE);
 }
@@ -104,3 +154,4 @@ function startTaskScheduler(io) {
 module.exports = startTaskScheduler;
 module.exports.processTasks = processTasks;
 module.exports.taskDueAt = taskDueAt;
+module.exports.markUnmarkedEmployeesAbsent = markUnmarkedEmployeesAbsent;

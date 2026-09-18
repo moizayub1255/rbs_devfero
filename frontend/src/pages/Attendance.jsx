@@ -73,6 +73,15 @@ export default function Attendance() {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
   }, [search, startDate, endDate]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      load();
+      loadGrid();
+    }, 60 * 1000);
+    return () => clearInterval(interval);
+  }, [search, startDate, endDate]);
+
   useEffect(() => {
     loadGrid();
     if (isAdminLike) employeesApi.list().then(({ data }) => setEmployees(data));

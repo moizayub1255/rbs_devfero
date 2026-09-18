@@ -85,7 +85,7 @@ create table if not exists attendance (
   id uuid primary key default gen_random_uuid(),
   employee_id uuid not null references employees(id) on delete cascade,
   date date not null default current_date,
-  time time not null default current_time,
+  time time default current_time,
   check_in_time time,
   check_out_time time,
   status text not null check (status in ('present','late','absent','onleave')),
@@ -101,6 +101,7 @@ alter table attendance add column if not exists check_in_time time;
 alter table attendance add column if not exists check_out_time time;
 alter table employees add column if not exists branch_id uuid references branches(id);
 alter table attendance add column if not exists branch_id uuid references branches(id);
+alter table attendance alter column time drop not null;
 
 -- ------------------------------------------------------------
 -- LEAVES
