@@ -253,7 +253,7 @@ export default function Attendance() {
         <h3 className="font-display font-semibold text-slate-800 dark:text-slate-100 mb-3">
           Attendance History
         </h3>
-        <div className="table-wrap overflow-x-auto">
+        <div className="table-wrap overflow-auto">
           <table className="data-table">
             <thead>
               <tr>

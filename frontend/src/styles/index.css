@@ -98,13 +98,19 @@ h4,
     @apply card flex min-h-0 flex-1 flex-col overflow-hidden;
   }
   table.data-table {
-    @apply w-full text-sm border-collapse;
+    @apply w-full text-sm border-separate border-spacing-0;
+  }
+  table.data-table thead {
+    @apply sticky top-0 z-10;
   }
   table.data-table thead th {
-    @apply text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 px-4 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] whitespace-nowrap;
+    @apply sticky top-0 z-20 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 px-4 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-surface-darkAlt whitespace-nowrap;
   }
   table.data-table tbody td {
     @apply px-4 py-3 border-b border-slate-100 dark:border-white/5 text-slate-700 dark:text-slate-200 whitespace-nowrap;
+  }
+  table.data-table tbody tr:last-child td {
+    @apply border-b-0;
   }
   table.data-table tbody tr {
     @apply transition-colors hover:bg-royal-50/60 dark:hover:bg-white/[0.03] cursor-pointer;
