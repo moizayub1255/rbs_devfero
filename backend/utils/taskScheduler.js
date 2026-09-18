@@ -242,7 +242,7 @@ async function markConfiguredAutoCheckout(now = new Date()) {
         check_out_time: checkoutDecision.value,
         status: "present",
         deduction_percent: 0,
-        notes: "Auto checkout via scheduler",
+        notes: null,
         marked_by: null,
       });
       if (error && error.code !== "23505") throw error;
@@ -253,7 +253,7 @@ async function markConfiguredAutoCheckout(now = new Date()) {
       .from("attendance")
       .update({
         check_out_time: checkoutDecision.value,
-        notes: record.notes || "Auto checkout via scheduler",
+        notes: record.notes ?? null,
         marked_by: null,
       })
       .eq("id", record.id);
