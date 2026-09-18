@@ -13,7 +13,7 @@ function isPrivileged(user) {
   );
 }
 
-const OFFICE_HOUR = 15;
+const OFFICE_HOUR = 11;
 const GRACE_END_MINUTE = 10;
 const GRACE_LIMIT = 3;
 
@@ -41,17 +41,17 @@ function parseAttendanceTime(value) {
 async function calculateAttendance(date, time, employeeId) {
   const parsed = parseAttendanceTime(time);
   if (!parsed)
-    return { error: "Time must be in 12-hour format, for example 3:30 PM." };
+    return { error: "Time must be in 12-hour format, for example 11:30 AM." };
   const minutes = parsed.hour * 60 + parsed.minute;
   const officeMinutes = OFFICE_HOUR * 60;
   let status = "present";
   let deductionPercent = 0;
 
-  if (minutes <= officeMinutes) {
+  if (minutes < officeMinutes) {
     status = "present";
     deductionPercent = 0;
   } else if (
-    minutes > officeMinutes &&
+    minutes >= officeMinutes &&
     minutes <= officeMinutes + GRACE_END_MINUTE
   ) {
     const monthStart = `${date.slice(0, 7)}-01`;
@@ -61,8 +61,8 @@ async function calculateAttendance(date, time, employeeId) {
       .eq("employee_id", employeeId)
       .gte("date", monthStart)
       .lt("date", date)
-      .gte("time", "15:01:00")
-      .lte("time", "15:10:59");
+      .gte("time", "11:00:00")
+      .lte("time", "11:10:59");
     if (error) return { error: error.message, statusCode: 500 };
     const usedGrace = new Set((graceDays || []).map((row) => row.date)).size;
     if (usedGrace < GRACE_LIMIT) {
@@ -74,14 +74,14 @@ async function calculateAttendance(date, time, employeeId) {
     }
   } else if (
     minutes > officeMinutes + GRACE_END_MINUTE &&
-    minutes <= 15 * 60 + 30
+    minutes <= 11 * 60 + 30
   ) {
     status = "late";
     deductionPercent = 25;
-  } else if (minutes > 15 * 60 + 30 && minutes <= 16 * 60) {
+  } else if (minutes > 11 * 60 + 30 && minutes <= 12 * 60) {
     status = "late";
     deductionPercent = 50;
-  } else if (minutes > 16 * 60 && minutes <= 17 * 60) {
+  } else if (minutes > 12 * 60 && minutes <= 13 * 60) {
     status = "late";
     deductionPercent = 75;
   } else {
@@ -360,7 +360,7 @@ router.post("/", async (req, res) => {
   const parsedCheckout = parseAttendanceTime(checkoutValue);
   if (!parsedCheckout) {
     return res.status(400).json({
-      message: "Checkout time must be in 12-hour format, for example 5:30 PM.",
+      message: "Checkout time must be in 12-hour format, for example 1:30 PM.",
     });
   }
 

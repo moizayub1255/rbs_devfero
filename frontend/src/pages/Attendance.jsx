@@ -10,12 +10,12 @@ import Modal from "../components/common/Modal";
 import Badge from "../components/common/Badge";
 const STATUS_LETTER = { present: "P", late: "L", absent: "A", onleave: "OL" };
 const OFFICE_RULES = [
-  ["Before 3:00 PM", "Present", "No deduction"],
-  ["3:00-3:10 PM", "Grace time", "3 occasions per month"],
-  ["3:11-3:30 PM", "Late", "25% deduction"],
-  ["3:31-4:00 PM", "Late", "50% deduction"],
-  ["4:01-5:00 PM", "Late", "75% deduction"],
-  ["After 5:00 PM", "Absent", "Serious attendance violation"],
+  ["Before 11:00 AM", "Present", "No deduction"],
+  ["11:00-11:10 AM", "Grace time", "3 occasions per month"],
+  ["11:11-11:30 AM", "Late", "25% deduction"],
+  ["11:31 AM-12:00 PM", "Late", "50% deduction"],
+  ["12:01-1:00 PM", "Late", "75% deduction"],
+  ["After 1:00 PM", "Absent", "Serious attendance violation"],
 ];
 
 const formatAttendanceTime = (value) => {
@@ -207,7 +207,7 @@ export default function Attendance() {
               Attendance & Late Coming
             </h2>
             <span className="badge bg-royal-500/10 text-royal-600 dark:text-royal-300">
-              Reporting time: 3:00 PM
+              Reporting time: 11:00 AM
             </span>
           </div>
         </div>
