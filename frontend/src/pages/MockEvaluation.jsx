@@ -315,10 +315,10 @@ export default function MockEvaluation() {
           </h1>
           <p className="text-sm text-slate-500">
             {role === "admin"
-              ? "Hashir / Admin evaluation and final decision"
+              ? "Admin evaluation and final decision"
               : role === "hr"
                 ? "HR candidate evaluation"
-                : "Salman / Management candidate evaluation"}
+                : "Management candidate evaluation"}
           </p>
         </div>
         <button className="btn-primary" onClick={openAdd}>
@@ -370,7 +370,7 @@ export default function MockEvaluation() {
         title={
           editingId
             ? "Edit Evaluation"
-            : `New ${role === "admin" ? "Hashir / Admin" : role === "hr" ? "HR" : "Salman / Management"} Evaluation`
+            : `New ${role === "admin" ? "Admin" : role === "hr" ? "HR" : "Management"} Evaluation`
         }
         width="max-w-6xl"
       >
@@ -381,7 +381,7 @@ export default function MockEvaluation() {
                 Candidate information
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                Shared record details used across the HR, Salman, and Hashir
+                Shared record details used across the HR, Management, and Admin
                 sheets.
               </p>
             </div>
@@ -406,10 +406,10 @@ export default function MockEvaluation() {
                 </p>
                 <h4 className="mt-1 text-lg font-semibold text-slate-800 dark:text-white">
                   {role === "admin"
-                    ? "Hashir / Admin sheet"
+                    ? "Admin sheet"
                     : role === "hr"
                       ? "HR sheet"
-                      : "Salman / Management sheet"}
+                      : "Management sheet"}
                 </h4>
               </div>
               <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-500 shadow-sm dark:bg-white/10 dark:text-slate-300">
