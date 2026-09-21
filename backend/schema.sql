@@ -32,7 +32,8 @@ create table if not exists users (
   permissions jsonb not null default '{
     "dashboard": true, "tasks": true, "objections": true,
     "attendance": true, "leave": true, "payroll": true, "team_chat": true,
-    "employees": false, "leads": false, "customers": false, "manage_logins": false
+    "employees": false, "leads": false, "customers": false, "manage_logins": false,
+    "mock_evaluations": false
   }'::jsonb,
   avatar_url text,
   last_seen timestamptz,
@@ -337,6 +338,26 @@ create table if not exists mock_candidates (
   date date,
   name text,
   mobile_number text,
+  employee_salary_expectation numeric(12,2) default 0,
+  hr_communication_skills text check (hr_communication_skills in ('Poor','Average','Good','Excellent')),
+  hr_english_fluency text check (hr_english_fluency in ('Poor','Average','Good','Excellent')),
+  hr_confidence_professionalism text check (hr_confidence_professionalism in ('Poor','Average','Good','Excellent')),
+  hr_listening_understanding text check (hr_listening_understanding in ('Poor','Average','Good','Excellent')),
+  hr_salary_suggestion numeric(12,2) default 0,
+  hr_suggestion text check (hr_suggestion in ('Reject','Hold','Hire')),
+  hr_remarks text,
+  personality text check (personality in ('Poor','Average','Good','Excellent')),
+  trainer_communication_skills text check (trainer_communication_skills in ('Poor','Average','Good','Excellent')),
+  trainer_english_fluency text check (trainer_english_fluency in ('Poor','Average','Good','Excellent')),
+  trainer_confidence_professionalism text check (trainer_confidence_professionalism in ('Poor','Average','Good','Excellent')),
+  trainer_listening_understanding text check (trainer_listening_understanding in ('Poor','Average','Good','Excellent')),
+  sales_attitude text check (sales_attitude in ('Poor','Average','Good','Excellent')),
+  punctuality text check (punctuality in ('Poor','Average','Good','Excellent')),
+  trainer_product_knowledge text check (trainer_product_knowledge in ('Poor','Average','Good','Excellent')),
+  overall_performance text check (overall_performance in ('Poor','Average','Good','Excellent')),
+  trainer_suggestion text check (trainer_suggestion in ('Reject','Hold','Hire')),
+  trainer_salary_suggestion numeric(12,2) default 0,
+  trainer_remarks text,
   opening_introduction text check (opening_introduction in ('Poor','Average','Good','Excellent')),
   communication_skills text check (communication_skills in ('Poor','Average','Good','Excellent')),
   english_fluency text check (english_fluency in ('Poor','Average','Good','Excellent')),
@@ -357,6 +378,27 @@ create table if not exists mock_candidates (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table mock_candidates add column if not exists employee_salary_expectation numeric(12,2) default 0;
+alter table mock_candidates add column if not exists hr_communication_skills text;
+alter table mock_candidates add column if not exists hr_english_fluency text;
+alter table mock_candidates add column if not exists hr_confidence_professionalism text;
+alter table mock_candidates add column if not exists hr_listening_understanding text;
+alter table mock_candidates add column if not exists hr_salary_suggestion numeric(12,2) default 0;
+alter table mock_candidates add column if not exists hr_suggestion text;
+alter table mock_candidates add column if not exists hr_remarks text;
+alter table mock_candidates add column if not exists personality text;
+alter table mock_candidates add column if not exists trainer_communication_skills text;
+alter table mock_candidates add column if not exists trainer_english_fluency text;
+alter table mock_candidates add column if not exists trainer_confidence_professionalism text;
+alter table mock_candidates add column if not exists trainer_listening_understanding text;
+alter table mock_candidates add column if not exists sales_attitude text;
+alter table mock_candidates add column if not exists punctuality text;
+alter table mock_candidates add column if not exists trainer_product_knowledge text;
+alter table mock_candidates add column if not exists overall_performance text;
+alter table mock_candidates add column if not exists trainer_suggestion text;
+alter table mock_candidates add column if not exists trainer_salary_suggestion numeric(12,2) default 0;
+alter table mock_candidates add column if not exists trainer_remarks text;
 
 create index if not exists idx_mock_candidates_branch on mock_candidates(branch_id);
 create index if not exists idx_mock_candidates_created_by on mock_candidates(created_by);
