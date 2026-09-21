@@ -19,12 +19,37 @@ import { getErrorMessage } from "../utils/apiError";
 
 const SCORE_OPTIONS = ["Poor", "Average", "Good", "Excellent"];
 const DECISION_OPTIONS = ["Reject", "Hold", "Hire"];
-
-const emptyForm = {
+const CANDIDATE_FIELDS = [
+  ["sr_number", "SR #", "number"],
+  ["date", "Date", "date"],
+  ["name", "Name", "text"],
+  ["mobile_number", "Mobile Number", "text"],
+];
+const EMPTY_FORM = {
   sr_number: "",
   date: "",
   name: "",
   mobile_number: "",
+  employee_salary_expectation: "",
+  hr_communication_skills: "",
+  hr_english_fluency: "",
+  hr_confidence_professionalism: "",
+  hr_listening_understanding: "",
+  hr_salary_suggestion: "",
+  hr_suggestion: "",
+  hr_remarks: "",
+  personality: "",
+  trainer_communication_skills: "",
+  trainer_english_fluency: "",
+  trainer_confidence_professionalism: "",
+  trainer_listening_understanding: "",
+  sales_attitude: "",
+  punctuality: "",
+  trainer_product_knowledge: "",
+  overall_performance: "",
+  trainer_suggestion: "",
+  trainer_salary_suggestion: "",
+  trainer_remarks: "",
   opening_introduction: "",
   communication_skills: "",
   english_fluency: "",
@@ -41,26 +66,102 @@ const emptyForm = {
   final_suggested_salary: "",
   final_remarks: "",
 };
+const ROLE_FIELDS = {
+  hr: [
+    [
+      "employee_salary_expectation",
+      "Employee Salary Expectation (PKR)",
+      "number",
+    ],
+    ["hr_communication_skills", "Communication Skills", "score"],
+    ["hr_english_fluency", "English Fluency & Pronunciation", "score"],
+    ["hr_confidence_professionalism", "Confidence & Professionalism", "score"],
+    ["hr_listening_understanding", "Listening & Understanding", "score"],
+    ["hr_salary_suggestion", "HR Salary Suggestion (PKR)", "number"],
+    ["hr_suggestion", "HR Suggestion", "decision"],
+    ["hr_remarks", "HR Remarks (internal only)", "textarea"],
+  ],
+  management: [
+    ["personality", "Personality", "score"],
+    ["trainer_communication_skills", "Communication Skills", "score"],
+    ["trainer_english_fluency", "English Fluency & Pronunciation", "score"],
+    [
+      "trainer_confidence_professionalism",
+      "Confidence & Professionalism",
+      "score",
+    ],
+    ["trainer_listening_understanding", "Listening & Understanding", "score"],
+    ["sales_attitude", "Sales Attitude", "score"],
+    ["punctuality", "Punctuality", "score"],
+    ["trainer_product_knowledge", "Product Knowledge", "score"],
+    ["overall_performance", "Overall Performance", "score"],
+    ["trainer_suggestion", "Trainer Suggestion", "decision"],
+    ["trainer_salary_suggestion", "Trainer Salary Suggestion (PKR)", "number"],
+    ["trainer_remarks", "Trainer Remarks (internal only)", "textarea"],
+  ],
+  admin: [
+    ["opening_introduction", "Opening & Introduction", "score"],
+    ["communication_skills", "Communication Skills", "score"],
+    ["english_fluency", "English Fluency & Pronunciation", "score"],
+    ["confidence_professionalism", "Confidence & Professionalism", "score"],
+    ["listening_understanding", "Listening & Understanding", "score"],
+    ["sales_pitch", "Sales Pitch", "score"],
+    ["customer_handling", "Customer Handling", "score"],
+    ["product_knowledge", "Product Knowledge", "score"],
+    ["closing_ability", "Closing Ability", "score"],
+    ["director_decision", "Director Decision", "decision"],
+    [
+      "director_salary_suggestion",
+      "Director Salary Suggestion (PKR)",
+      "number",
+    ],
+    ["director_remarks", "Director Remarks (internal only)", "textarea"],
+    ["final_verdict", "Final Verdict", "decision"],
+    ["final_suggested_salary", "Final Suggested Salary (PKR)", "number"],
+    ["final_remarks", "Final Remarks", "textarea"],
+  ],
+};
 
-const scoreWeight = { Poor: 1, Average: 2, Good: 3, Excellent: 4 };
-
-function renderStatus(value) {
-  if (!value) return "—";
-  return <Badge status={value.toLowerCase().replace(/\s+/g, "_") || value} />;
+function evaluatorRole(user) {
+  const department = (user?.department || "").toLowerCase();
+  if (user?.role === "admin") return "admin";
+  if (department === "hr") return "hr";
+  if (user?.role === "manager" || department === "management")
+    return "management";
+  return null;
+}
+function status(value) {
+  return value ? (
+    <Badge status={value.toLowerCase().replace(/\s+/g, "_")} />
+  ) : (
+    "—"
+  );
 }
 
 export default function MockEvaluation() {
-  const { user, isAdminLike } = useAuth();
+  const { user } = useAuth();
   const { pushToast } = useNotifications();
+  const role = evaluatorRole(user);
+  const isAdmin = role === "admin";
+  const decisionField =
+    role === "admin"
+      ? "final_verdict"
+      : role === "hr"
+        ? "hr_suggestion"
+        : "trainer_suggestion";
+  const salaryField =
+    role === "admin"
+      ? "final_suggested_salary"
+      : role === "hr"
+        ? "hr_salary_suggestion"
+        : "trainer_salary_suggestion";
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState(emptyForm);
-
-  const isAdmin = user?.role === "admin";
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const load = async () => {
     try {
@@ -77,97 +178,61 @@ export default function MockEvaluation() {
       setLoading(false);
     }
   };
-
   useEffect(() => {
     load();
   }, []);
 
-  const stats = useMemo(() => {
-    const total = rows.length;
-    const hired = rows.filter(
-      (r) => r.final_verdict === "Hire" || r.director_decision === "Hire",
-    ).length;
-    const hold = rows.filter(
-      (r) => r.final_verdict === "Hold" || r.director_decision === "Hold",
-    ).length;
-    const reject = rows.filter(
-      (r) => r.final_verdict === "Reject" || r.director_decision === "Reject",
-    ).length;
-    return { total, hired, hold, reject };
-  }, [rows]);
+  const stats = useMemo(
+    () => ({
+      total: rows.length,
+      hired: rows.filter((row) => row[decisionField] === "Hire").length,
+      hold: rows.filter((row) => row[decisionField] === "Hold").length,
+      reject: rows.filter((row) => row[decisionField] === "Reject").length,
+    }),
+    [rows, decisionField],
+  );
 
   const openAdd = () => {
-    setForm({ ...emptyForm, sr_number: rows.length + 1 });
+    setForm({
+      ...EMPTY_FORM,
+      sr_number: rows.length + 1,
+      date: new Date().toISOString().slice(0, 10),
+    });
     setEditingId(null);
     setModalOpen(true);
   };
-
   const openEdit = (row) => {
-    setForm({
-      sr_number: row.sr_number ?? "",
-      date: row.date?.slice(0, 10) || "",
-      name: row.name || "",
-      mobile_number: row.mobile_number || "",
-      opening_introduction: row.opening_introduction || "",
-      communication_skills: row.communication_skills || "",
-      english_fluency: row.english_fluency || "",
-      confidence_professionalism: row.confidence_professionalism || "",
-      listening_understanding: row.listening_understanding || "",
-      sales_pitch: row.sales_pitch || "",
-      customer_handling: row.customer_handling || "",
-      product_knowledge: row.product_knowledge || "",
-      closing_ability: row.closing_ability || "",
-      director_decision: row.director_decision || "",
-      director_salary_suggestion: row.director_salary_suggestion ?? "",
-      director_remarks: row.director_remarks || "",
-      final_verdict: row.final_verdict || "",
-      final_suggested_salary: row.final_suggested_salary ?? "",
-      final_remarks: row.final_remarks || "",
-    });
+    setForm(
+      Object.keys(EMPTY_FORM).reduce(
+        (next, key) => ({ ...next, [key]: row[key] ?? "" }),
+        {},
+      ),
+    );
     setEditingId(row.id);
     setModalOpen(true);
   };
-
-  const handleChange = (field, value) => {
+  const handleChange = (field, value) =>
     setForm((prev) => ({ ...prev, [field]: value }));
-  };
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async (event) => {
+    event.preventDefault();
     if (submitting) return;
     setSubmitting(true);
     try {
-      const payload = {
-        ...form,
-        sr_number: form.sr_number ? Number(form.sr_number) : null,
-        director_salary_suggestion:
-          form.director_salary_suggestion === ""
-            ? null
-            : Number(form.director_salary_suggestion) || 0,
-        final_suggested_salary:
-          form.final_suggested_salary === ""
-            ? null
-            : Number(form.final_suggested_salary) || 0,
-      };
-
-      if (editingId) {
-        await mockEvaluationApi.update(editingId, payload);
-        pushToast({
-          title: "Evaluation Updated",
-          message: "Candidate evaluation updated.",
-          tone: "success",
-        });
-      } else {
-        await mockEvaluationApi.create(payload);
-        pushToast({
-          title: "Evaluation Added",
-          message: "New mock evaluation created.",
-          tone: "success",
-        });
-      }
+      const payload = { ...form };
+      Object.keys(payload).forEach((key) => {
+        if (key.includes("salary") || key === "sr_number")
+          payload[key] = payload[key] === "" ? null : Number(payload[key]) || 0;
+      });
+      if (editingId) await mockEvaluationApi.update(editingId, payload);
+      else await mockEvaluationApi.create(payload);
+      pushToast({
+        title: editingId ? "Evaluation Updated" : "Evaluation Added",
+        message: "Evaluation saved successfully.",
+        tone: "success",
+      });
       setModalOpen(false);
-      setForm(emptyForm);
-      load();
+      await load();
     } catch (err) {
       pushToast({
         title: "Evaluation Error",
@@ -178,17 +243,16 @@ export default function MockEvaluation() {
       setSubmitting(false);
     }
   };
-
   const remove = async () => {
     try {
       await mockEvaluationApi.remove(confirmDelete.id);
+      setConfirmDelete(null);
       pushToast({
         title: "Deleted",
         message: "Evaluation record deleted.",
         tone: "success",
       });
-      setConfirmDelete(null);
-      load();
+      await load();
     } catch (err) {
       pushToast({
         title: "Delete Error",
@@ -204,32 +268,35 @@ export default function MockEvaluation() {
     { key: "name", header: "Name" },
     { key: "mobile_number", header: "Mobile" },
     {
-      key: "director_decision",
-      header: "Director",
-      render: (r) => renderStatus(r.director_decision),
+      key: decisionField,
+      header:
+        role === "admin"
+          ? "Final Verdict"
+          : role === "hr"
+            ? "HR Suggestion"
+            : "Trainer Suggestion",
+      render: (row) => status(row[decisionField]),
     },
     {
-      key: "final_verdict",
-      header: "Final Verdict",
-      render: (r) => renderStatus(r.final_verdict),
-    },
-    {
-      key: "final_suggested_salary",
-      header: "Final Salary",
-      render: (r) => r.final_suggested_salary ?? "—",
+      key: salaryField,
+      header: "Salary Suggestion",
+      render: (row) => row[salaryField] ?? "—",
     },
     {
       key: "actions",
       header: "",
-      render: (r) => (
-        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
-          <button className="btn-ghost !p-2" onClick={() => openEdit(r)}>
+      render: (row) => (
+        <div
+          className="flex gap-2"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <button className="btn-ghost !p-2" onClick={() => openEdit(row)}>
             <Pencil size={15} />
           </button>
           {isAdmin && (
             <button
               className="btn-ghost !p-2 text-red-500"
-              onClick={() => setConfirmDelete(r)}
+              onClick={() => setConfirmDelete(row)}
             >
               <Trash2 size={15} />
             </button>
@@ -247,47 +314,47 @@ export default function MockEvaluation() {
             Mock Evaluations
           </h1>
           <p className="text-sm text-slate-500">
-            Management & admin review for candidate hiring decisions.
+            {role === "admin"
+              ? "Hashir / Admin evaluation and final decision"
+              : role === "hr"
+                ? "HR candidate evaluation"
+                : "Salman / Management candidate evaluation"}
           </p>
         </div>
         <button className="btn-primary" onClick={openAdd}>
           <Plus size={16} /> New Evaluation
         </button>
       </div>
-
       <div className="stat-grid">
         <StatCard
           icon={FileText}
           label="Total"
-          value={stats.total || 0}
+          value={stats.total}
           tone="royal"
         />
         <StatCard
           icon={BriefcaseBusiness}
           label="Hire"
-          value={stats.hired || 0}
+          value={stats.hired}
           tone="emerald"
         />
         <StatCard
           icon={ShieldCheck}
           label="Hold"
-          value={stats.hold || 0}
+          value={stats.hold}
           tone="amber"
         />
         <StatCard
           icon={FileText}
           label="Reject"
-          value={stats.reject || 0}
+          value={stats.reject}
           tone="red"
         />
       </div>
-
       <div className="card">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
-          <h2 className="text-lg font-semibold text-slate-800 dark:text-white">
-            Candidate Records
-          </h2>
-        </div>
+        <h2 className="text-lg font-semibold text-slate-800 dark:text-white pb-3 border-b border-slate-200 dark:border-white/10">
+          Candidate Records
+        </h2>
         <div className="mt-4">
           <DataTable
             columns={columns}
@@ -297,141 +364,93 @@ export default function MockEvaluation() {
           />
         </div>
       </div>
-
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingId ? "Edit Evaluation" : "Add Evaluation"}
-        size="xl"
+        title={
+          editingId
+            ? "Edit Evaluation"
+            : `New ${role === "admin" ? "Hashir / Admin" : role === "hr" ? "HR" : "Salman / Management"} Evaluation`
+        }
+        width="max-w-6xl"
       >
         <form onSubmit={submit} className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <Field
-              label="SR #"
-              value={form.sr_number}
-              onChange={(v) => handleChange("sr_number", v)}
-              type="number"
-            />
-            <Field
-              label="Date"
-              value={form.date}
-              onChange={(v) => handleChange("date", v)}
-              type="date"
-            />
-            <Field
-              label="Name"
-              value={form.name}
-              onChange={(v) => handleChange("name", v)}
-            />
-            <Field
-              label="Mobile Number"
-              value={form.mobile_number}
-              onChange={(v) => handleChange("mobile_number", v)}
-            />
-
-            <SelectField
-              label="Opening & Introduction"
-              value={form.opening_introduction}
-              options={SCORE_OPTIONS}
-              onChange={(v) => handleChange("opening_introduction", v)}
-            />
-            <SelectField
-              label="Communication Skills"
-              value={form.communication_skills}
-              options={SCORE_OPTIONS}
-              onChange={(v) => handleChange("communication_skills", v)}
-            />
-            <SelectField
-              label="English Fluency & Pronunciation"
-              value={form.english_fluency}
-              options={SCORE_OPTIONS}
-              onChange={(v) => handleChange("english_fluency", v)}
-            />
-            <SelectField
-              label="Confidence & Professionalism"
-              value={form.confidence_professionalism}
-              options={SCORE_OPTIONS}
-              onChange={(v) => handleChange("confidence_professionalism", v)}
-            />
-            <SelectField
-              label="Listening & Understanding"
-              value={form.listening_understanding}
-              options={SCORE_OPTIONS}
-              onChange={(v) => handleChange("listening_understanding", v)}
-            />
-            <SelectField
-              label="Sales Pitch"
-              value={form.sales_pitch}
-              options={SCORE_OPTIONS}
-              onChange={(v) => handleChange("sales_pitch", v)}
-            />
-            <SelectField
-              label="Customer Handling"
-              value={form.customer_handling}
-              options={SCORE_OPTIONS}
-              onChange={(v) => handleChange("customer_handling", v)}
-            />
-            <SelectField
-              label="Product Knowledge"
-              value={form.product_knowledge}
-              options={SCORE_OPTIONS}
-              onChange={(v) => handleChange("product_knowledge", v)}
-            />
-            <SelectField
-              label="Closing Ability"
-              value={form.closing_ability}
-              options={SCORE_OPTIONS}
-              onChange={(v) => handleChange("closing_ability", v)}
-            />
-
-            {isAdmin && (
-              <>
-                <SelectField
-                  label="Director Decision"
-                  value={form.director_decision}
-                  options={DECISION_OPTIONS}
-                  onChange={(v) => handleChange("director_decision", v)}
-                />
+          <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="mb-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Candidate information
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Shared record details used across the HR, Salman, and Hashir
+                sheets.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+              {CANDIDATE_FIELDS.map(([field, label, type]) => (
                 <Field
-                  label="Director Salary Suggestion (PKR)"
-                  value={form.director_salary_suggestion}
-                  onChange={(v) =>
-                    handleChange("director_salary_suggestion", v)
-                  }
-                  type="number"
+                  key={field}
+                  label={label}
+                  value={form[field]}
+                  onChange={(value) => handleChange(field, value)}
+                  type={type}
                 />
-                <div className="md:col-span-2 lg:col-span-3">
-                  <Field
-                    label="Director Remarks"
-                    value={form.director_remarks}
-                    onChange={(v) => handleChange("director_remarks", v)}
-                    textarea
-                  />
-                </div>
-                <SelectField
-                  label="Final Verdict"
-                  value={form.final_verdict}
-                  options={DECISION_OPTIONS}
-                  onChange={(v) => handleChange("final_verdict", v)}
-                />
-                <Field
-                  label="Final Suggested Salary (PKR)"
-                  value={form.final_suggested_salary}
-                  onChange={(v) => handleChange("final_suggested_salary", v)}
-                  type="number"
-                />
-                <div className="md:col-span-2 lg:col-span-3">
-                  <Field
-                    label="Final Remarks"
-                    value={form.final_remarks}
-                    onChange={(v) => handleChange("final_remarks", v)}
-                    textarea
-                  />
-                </div>
-              </>
-            )}
-          </div>
+              ))}
+            </div>
+          </section>
 
+          <section className="rounded-xl border border-royal-200 bg-royal-50/50 p-4 dark:border-royal-400/20 dark:bg-royal-500/[0.06]">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-royal-600 dark:text-royal-300">
+                  Evaluator section
+                </p>
+                <h4 className="mt-1 text-lg font-semibold text-slate-800 dark:text-white">
+                  {role === "admin"
+                    ? "Hashir / Admin sheet"
+                    : role === "hr"
+                      ? "HR sheet"
+                      : "Salman / Management sheet"}
+                </h4>
+              </div>
+              <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-500 shadow-sm dark:bg-white/10 dark:text-slate-300">
+                {role === "admin"
+                  ? "Final authority"
+                  : role === "hr"
+                    ? "HR evaluation"
+                    : "Trainer evaluation"}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {(ROLE_FIELDS[role] || []).map(([field, label, type]) =>
+                type === "score" || type === "decision" ? (
+                  <SelectField
+                    key={field}
+                    label={label}
+                    value={form[field]}
+                    options={
+                      type === "score" ? SCORE_OPTIONS : DECISION_OPTIONS
+                    }
+                    onChange={(value) => handleChange(field, value)}
+                  />
+                ) : (
+                  <div
+                    key={field}
+                    className={
+                      type === "textarea" ? "md:col-span-2 lg:col-span-3" : ""
+                    }
+                  >
+                    <Field
+                      label={label}
+                      value={form[field]}
+                      onChange={(value) => handleChange(field, value)}
+                      type={type === "textarea" ? "text" : type}
+                      textarea={type === "textarea"}
+                    />
+                  </div>
+                ),
+              )}
+            </div>
+          </section>
           <div className="flex justify-end gap-3 pt-2 border-t border-slate-200 dark:border-white/10">
             <button
               type="button"
@@ -446,7 +465,6 @@ export default function MockEvaluation() {
           </div>
         </form>
       </Modal>
-
       <ConfirmDialog
         open={!!confirmDelete}
         title="Delete evaluation?"
@@ -468,7 +486,7 @@ function Field({ label, value, onChange, type = "text", textarea = false }) {
       {textarea ? (
         <textarea
           value={value ?? ""}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(event) => onChange(event.target.value)}
           rows={3}
           className="input w-full resize-none"
         />
@@ -476,14 +494,13 @@ function Field({ label, value, onChange, type = "text", textarea = false }) {
         <input
           type={type}
           value={value ?? ""}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(event) => onChange(event.target.value)}
           className="input w-full"
         />
       )}
     </label>
   );
 }
-
 function SelectField({ label, value, onChange, options }) {
   return (
     <label className="block">
@@ -492,13 +509,13 @@ function SelectField({ label, value, onChange, options }) {
       </span>
       <select
         value={value ?? ""}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(event) => onChange(event.target.value)}
         className="input w-full"
       >
         <option value="">Select</option>
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
           </option>
         ))}
       </select>

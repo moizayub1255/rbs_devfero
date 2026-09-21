@@ -83,7 +83,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const isAdminLike = user?.role === "admin" || user?.role === "manager";
-  const can = (key) => isAdminLike || !!user?.permissions?.[key];
+  const can = (key) =>
+    isAdminLike ||
+    !!user?.permissions?.[key] ||
+    (key === "mock_evaluations" && user?.department?.toLowerCase() === "hr");
 
   return (
     <AuthContext.Provider

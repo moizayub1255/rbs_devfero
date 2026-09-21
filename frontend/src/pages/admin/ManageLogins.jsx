@@ -33,7 +33,13 @@ const PERMISSION_GROUPS = [
       { key: "payroll", label: "Payroll" },
     ],
   },
-  { label: "Admin", keys: [{ key: "manage_logins", label: "Manage Logins" }] },
+  {
+    label: "Admin",
+    keys: [
+      { key: "manage_logins", label: "Manage Logins" },
+      { key: "mock_evaluations", label: "Mock Evaluations" },
+    ],
+  },
   {
     label: "Operations",
     keys: [

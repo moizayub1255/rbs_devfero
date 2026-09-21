@@ -112,7 +112,14 @@ function AppRoutes() {
         <Route path="attendance" element={<Attendance />} />
         <Route path="leave" element={<Leave />} />
         <Route path="payroll" element={<Payroll />} />
-        <Route path="mock-evaluations" element={<MockEvaluation />} />
+        <Route
+          path="mock-evaluations"
+          element={
+            <ProtectedRoute permission="mock_evaluations">
+              <MockEvaluation />
+            </ProtectedRoute>
+          }
+        />
         <Route path="manage-logins" element={<ManageLogins />} />
         <Route path="leads" element={<Leads />} />
         <Route path="customers" element={<Customers />} />
@@ -138,6 +145,14 @@ function AppRoutes() {
         <Route path="customers" element={<Customers />} />
         <Route path="tasks" element={<Tasks />} />
         <Route path="objections" element={<Objections />} />
+        <Route
+          path="mock-evaluations"
+          element={
+            <ProtectedRoute permission="mock_evaluations">
+              <MockEvaluation />
+            </ProtectedRoute>
+          }
+        />
         <Route path="chat" element={<TeamChat />} />
       </Route>
 

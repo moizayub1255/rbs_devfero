@@ -154,6 +154,12 @@ export const employeeNav = [
         icon: MessageSquareWarning,
         perm: "objections",
       },
+      {
+        label: "Mock Evaluations",
+        path: "/employee/mock-evaluations",
+        icon: ClipboardList,
+        perm: "mock_evaluations",
+      },
     ],
   },
   {
