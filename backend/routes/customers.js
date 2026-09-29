@@ -2,6 +2,7 @@ const router = require("express").Router();
 const supabase = require("../config/supabase");
 const { requireAuth, requirePermission } = require("../middleware/auth");
 const { applyBranch, branchPayload } = require("../utils/branchContext");
+const customerPayload = require("../utils/customerPayload");
 
 router.use(requireAuth, requirePermission("customers"));
 
@@ -50,7 +51,7 @@ router.get("/stats", async (req, res) => {
 // POST /api/customers
 router.post("/", async (req, res) => {
   const payload = branchPayload(req, {
-    ...req.body,
+    ...customerPayload(req.body),
     lead_created_by: req.body.lead_created_by || req.user.id,
   });
   const { data, error } = await supabase
@@ -65,7 +66,7 @@ router.post("/", async (req, res) => {
 // PUT /api/customers/:id
 router.put("/:id", async (req, res) => {
   const updates = branchPayload(req, {
-    ...req.body,
+    ...customerPayload(req.body),
     updated_at: new Date().toISOString(),
   });
   const { data, error } = await supabase
