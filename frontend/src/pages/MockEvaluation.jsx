@@ -121,6 +121,42 @@ const ROLE_FIELDS = {
     ["final_remarks", "Final Remarks", "textarea"],
   ],
 };
+const ADMIN_REVIEW_SECTIONS = [
+  {
+    title: "HR Review",
+    fields: [
+      ["hr_communication_skills", "Communication Skills"],
+      ["hr_english_fluency", "English Fluency & Pronunciation"],
+      ["hr_confidence_professionalism", "Confidence & Professionalism"],
+      ["hr_listening_understanding", "Listening & Understanding"],
+      [
+        "employee_salary_expectation",
+        "Employee Salary Expectation",
+        "currency",
+      ],
+      ["hr_salary_suggestion", "HR Salary Suggestion", "currency"],
+      ["hr_suggestion", "HR Suggestion"],
+      ["hr_remarks", "HR Remarks"],
+    ],
+  },
+  {
+    title: "Management Review",
+    fields: [
+      ["personality", "Personality"],
+      ["trainer_communication_skills", "Communication Skills"],
+      ["trainer_english_fluency", "English Fluency & Pronunciation"],
+      ["trainer_confidence_professionalism", "Confidence & Professionalism"],
+      ["trainer_listening_understanding", "Listening & Understanding"],
+      ["sales_attitude", "Sales Attitude"],
+      ["punctuality", "Punctuality"],
+      ["trainer_product_knowledge", "Product Knowledge"],
+      ["overall_performance", "Overall Performance"],
+      ["trainer_suggestion", "Trainer Suggestion"],
+      ["trainer_salary_suggestion", "Trainer Salary Suggestion", "currency"],
+      ["trainer_remarks", "Trainer Remarks"],
+    ],
+  },
+];
 
 function evaluatorRole(user) {
   const department = (user?.department || "").toLowerCase();
@@ -398,6 +434,18 @@ export default function MockEvaluation() {
             </div>
           </section>
 
+          {isAdmin && editingId && (
+            <section className="space-y-4">
+              {ADMIN_REVIEW_SECTIONS.map((section) => (
+                <ReviewSection
+                  key={section.title}
+                  section={section}
+                  values={form}
+                />
+              ))}
+            </section>
+          )}
+
           <section className="rounded-xl border border-royal-200 bg-royal-50/50 p-4 dark:border-royal-400/20 dark:bg-royal-500/[0.06]">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
               <div>
@@ -520,5 +568,52 @@ function SelectField({ label, value, onChange, options }) {
         ))}
       </select>
     </label>
+  );
+}
+
+function ReviewSection({ section, values }) {
+  const hasReview = section.fields.some(
+    ([field]) => values[field] !== "" && values[field] != null,
+  );
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-surface-darkAlt">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h4 className="font-semibold text-slate-800 dark:text-white">
+          {section.title}
+        </h4>
+        <span
+          className={`text-xs font-medium ${hasReview ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}
+        >
+          {hasReview ? "Review submitted" : "Review pending"}
+        </span>
+      </div>
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+        {section.fields.map(([field, label, format]) => {
+          const value = values[field];
+          const displayValue =
+            value === "" || value == null
+              ? "Not provided"
+              : format === "currency"
+                ? `PKR ${Number(value).toLocaleString()}`
+                : value;
+          const isRemarks = field.endsWith("remarks");
+
+          return (
+            <div
+              key={field}
+              className={isRemarks ? "sm:col-span-2 lg:col-span-3" : ""}
+            >
+              <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {label}
+              </dt>
+              <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800 dark:text-slate-100">
+                {displayValue}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
   );
 }
