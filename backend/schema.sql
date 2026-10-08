@@ -27,7 +27,7 @@ create table if not exists users (
   password_hash text not null,
   role text not null default 'employee' check (role in ('admin','manager','employee')),
   department text not null default 'General',
-  status text not null default 'active' check (status in ('active','inactive')),
+  status text not null default 'active' check (status in ('active','inactive','terminated')),
   session_version integer not null default 0,
   permissions jsonb not null default '{
     "dashboard": true, "tasks": true, "objections": true,
@@ -74,7 +74,7 @@ create table if not exists employees (
   bank_name text,
   bank_account_number text,
   account_title text,
-  status text not null default 'active' check (status in ('active','onleave','absent','resigned')),
+  status text not null default 'active' check (status in ('active','onleave','absent','resigned','terminated')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

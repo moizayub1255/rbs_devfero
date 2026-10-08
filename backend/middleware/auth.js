@@ -21,9 +21,12 @@ const requireAuth = async (req, res, next) => {
 
     if (error || !user)
       return res.status(401).json({ message: "Account not found" });
-    if (user.status === "inactive") {
+    if (user.status === "inactive" || user.status === "terminated") {
       return res.status(403).json({
-        message: "Your account has been disabled. Contact your admin.",
+        message:
+          user.status === "terminated"
+            ? "Your account has been terminated. Contact your admin."
+            : "Your account has been disabled. Contact your admin.",
       });
     }
     if ((decoded.session_version || 0) !== (user.session_version || 0)) {

@@ -31,10 +31,13 @@ router.post("/login", async (req, res) => {
     if (error || !user)
       return res.status(401).json({ message: "Invalid email or password" });
 
-    if (user.status === "inactive") {
-      return res
-        .status(403)
-        .json({ message: "Account disabled. Contact your admin." });
+    if (user.status === "inactive" || user.status === "terminated") {
+      return res.status(403).json({
+        message:
+          user.status === "terminated"
+            ? "Account terminated. Contact your admin."
+            : "Account disabled. Contact your admin.",
+      });
     }
 
     const match = await comparePassword(password, user.password_hash);

@@ -218,11 +218,11 @@ router.patch(
   requireRole("admin", "manager"),
   async (req, res) => {
     if (!(await requireUserInBranch(req, res, req.params.id))) return;
-    const { status } = req.body; // 'active' | 'inactive'
-    if (!["active", "inactive"].includes(status))
+    const { status } = req.body; // 'active' | 'inactive' | 'terminated'
+    if (!["active", "inactive", "terminated"].includes(status))
       return res.status(400).json({ message: "Invalid status" });
     const updates = { status };
-    if (status === "inactive") {
+    if (["inactive", "terminated"].includes(status)) {
       const { data: currentUser, error: currentUserError } = await supabase
         .from("users")
         .select("session_version")

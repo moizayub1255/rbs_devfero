@@ -51,6 +51,34 @@ async function resolveUserLink(payload) {
   return matchingUser?.id || null;
 }
 
+async function disableLinkedUserOnTermination(userId, employeeStatus) {
+  if (!userId || employeeStatus !== "terminated") return;
+
+  const { data: currentUser, error: currentUserError } = await supabase
+    .from("users")
+    .select("session_version")
+    .eq("id", userId)
+    .single();
+
+  if (currentUserError) {
+    console.error("Linked user lookup failed during termination:", currentUserError.message);
+    return;
+  }
+
+  const { error } = await supabase
+    .from("users")
+    .update({
+      status: "inactive",
+      session_version: (currentUser.session_version || 0) + 1,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", userId);
+
+  if (error) {
+    console.error("Failed to disable linked user on termination:", error.message);
+  }
+}
+
 // POST /api/employees
 router.post("/", async (req, res) => {
   const payload = { ...req.body };
@@ -63,6 +91,7 @@ router.post("/", async (req, res) => {
     .select()
     .single();
   if (error) return res.status(500).json({ message: error.message });
+  await disableLinkedUserOnTermination(data.user_id, data.status);
   res.status(201).json(data);
 });
 
@@ -79,6 +108,7 @@ router.put("/:id", async (req, res) => {
     .select()
     .single();
   if (error) return res.status(500).json({ message: error.message });
+  await disableLinkedUserOnTermination(data.user_id, data.status);
   res.json(data);
 });
 
