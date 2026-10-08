@@ -71,6 +71,13 @@ export const customersApi = {
   remove: (id) => api.delete(`/customers/${id}`),
 };
 
+export const salesRecordsApi = {
+  list: (params) => api.get("/sales-records", { params }),
+  create: (payload) => api.post("/sales-records", payload),
+  update: (id, payload) => api.put(`/sales-records/${id}`, payload),
+  remove: (id) => api.delete(`/sales-records/${id}`),
+};
+
 export const tasksApi = {
   list: (search) => api.get("/tasks", { params: { search } }),
   create: (payload) => api.post("/tasks", payload),

@@ -22,6 +22,7 @@ import TeamChat from "./pages/TeamChat";
 import Employees from "./pages/admin/Employees";
 import ManageLogins from "./pages/admin/ManageLogins";
 import MockEvaluation from "./pages/MockEvaluation";
+import SalesRecords from "./pages/SalesRecords";
 
 import { CallProvider } from "./context/CallContext";
 import IncomingCallModal from "./components/call/IncomingCallModal";
@@ -123,6 +124,7 @@ function AppRoutes() {
         <Route path="manage-logins" element={<ManageLogins />} />
         <Route path="leads" element={<Leads />} />
         <Route path="customers" element={<Customers />} />
+        <Route path="sales-records" element={<SalesRecords />} />
         <Route path="tasks" element={<Tasks />} />
         <Route path="objections" element={<Objections />} />
         <Route path="chat" element={<TeamChat />} />

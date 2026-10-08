@@ -10,6 +10,7 @@ import {
   ClipboardList,
   MessageSquareWarning,
   MessagesSquare,
+  FileSpreadsheet,
 } from "lucide-react";
 
 export const adminNav = [
@@ -79,6 +80,12 @@ export const adminNav = [
         path: "/admin/customers",
         icon: Building2,
         perm: "customers",
+      },
+      {
+        label: "Sales Records",
+        path: "/admin/sales-records",
+        icon: FileSpreadsheet,
+        perm: "sales_records",
       },
       {
         label: "Tasks",
