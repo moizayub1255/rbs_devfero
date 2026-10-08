@@ -33,6 +33,8 @@ Everything is connected to the database — there is no dummy/mock data. Every p
 
 The service role key must **only** ever live in `backend/.env` — never in the frontend.
 
+For an existing portal database, also run `backend/migrations/20261007_sales_records.sql` in the Supabase SQL Editor to add the management-only sales records table.
+
 ---
 
 ## 3. Set up Cloudinary (for chat images)
@@ -58,6 +60,8 @@ npm run dev          # starts the API + Socket.io server on http://localhost:500
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
+
+Set `SALES_RECORD_ENCRYPTION_KEY` to a separate random 32-byte hex key before starting the backend. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Keep it backed up and private; it is required to encrypt newly entered portal passwords and must not be rotated without re-encrypting existing records.
 
 ## 5. Frontend setup
 

@@ -12,7 +12,7 @@ import { useNotifications } from "../../context/NotificationContext";
 import { getErrorMessage } from "../../utils/apiError";
 
 const DEPARTMENTS = ["HR", "Sales", "Objections", "Management", "General"];
-const STATUSES = ["active", "onleave", "absent", "resigned"];
+const STATUSES = ["active", "onleave", "absent", "resigned", "terminated"];
 
 const emptyForm = {
   user_id: "",

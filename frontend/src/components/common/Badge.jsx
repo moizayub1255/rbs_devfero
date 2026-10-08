@@ -9,6 +9,7 @@ const STYLES = {
   active: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
   inactive: 'bg-slate-400/10 text-slate-500 dark:text-slate-400',
   resigned: 'bg-red-500/10 text-red-600 dark:text-red-400',
+  terminated: 'bg-red-500/10 text-red-600 dark:text-red-400',
   // leave / requests
   pending: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
   accepted: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
