@@ -23,6 +23,7 @@ app.use("/api/leaves", require("./routes/leaves"));
 app.use("/api/payroll", require("./routes/payroll"));
 app.use("/api/leads", require("./routes/leads"));
 app.use("/api/customers", require("./routes/customers"));
+app.use("/api/sales-records", require("./routes/salesRecords"));
 app.use("/api/tasks", require("./routes/tasks"));
 app.use("/api/objections", require("./routes/objections"));
 app.use("/api/chat", require("./routes/chat"));
