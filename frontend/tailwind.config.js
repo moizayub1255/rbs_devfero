@@ -10,17 +10,17 @@ export default {
       },
       colors: {
         royal: {
-          50: '#eef1ff',
-          100: '#dfe4ff',
-          200: '#c1c9ff',
-          300: '#9aa5ff',
-          400: '#6f78ff',
-          500: '#4a52f5',
+          50: '#f5f5ff',
+          100: '#e9eafe',
+          200: '#cfd1f8',
+          300: '#aaacf2',
+          400: '#8185ec',
+          500: '#5055e8',
           600: '#3538d6',
-          700: '#2b2bad',
-          800: '#242589',
-          900: '#1f2170',
-          950: '#141438',
+          700: '#2f32b3',
+          800: '#24266f',
+          900: '#1b1d55',
+          950: '#12143b',
         },
         surface: {
           light: '#f6f7fb',
@@ -32,7 +32,7 @@ export default {
       boxShadow: {
         card: '0 1px 2px rgba(16, 24, 60, 0.06), 0 8px 24px -12px rgba(16, 24, 60, 0.12)',
         'card-dark': '0 1px 2px rgba(0,0,0,0.4), 0 8px 30px -12px rgba(0,0,0,0.6)',
-        glow: '0 0 0 1px rgba(74, 82, 245, 0.35), 0 8px 30px -8px rgba(74, 82, 245, 0.45)',
+        glow: '0 0 0 1px rgba(53, 56, 214, 0.25), 0 8px 30px -8px rgba(53, 56, 214, 0.38)',
       },
       borderRadius: {
         xl: '0.875rem',
