@@ -25,8 +25,8 @@ export default {
         surface: {
           light: '#e4e7ed',
           lightAlt: '#f5f6f8',
-          dark: '#20242d',
-          darkAlt: '#292e38',
+          dark: '#181c24',
+          darkAlt: '#222731',
         },
       },
       boxShadow: {
