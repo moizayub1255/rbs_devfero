@@ -577,7 +577,7 @@ function ReviewSection({ section, values }) {
   );
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-surface-darkAlt">
+    <section className="rounded-xl border border-slate-200 bg-surface-lightAlt p-4 dark:border-white/10 dark:bg-surface-darkAlt">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h4 className="font-semibold text-slate-800 dark:text-white">
           {section.title}

@@ -23,15 +23,15 @@ export default {
           950: '#12143b',
         },
         surface: {
-          light: '#f6f7fb',
-          lightAlt: '#ffffff',
-          dark: '#0b0e1a',
-          darkAlt: '#12172b',
+          light: '#e4e7ed',
+          lightAlt: '#f5f6f8',
+          dark: '#252a35',
+          darkAlt: '#303744',
         },
       },
       boxShadow: {
-        card: '0 1px 2px rgba(16, 24, 60, 0.06), 0 8px 24px -12px rgba(16, 24, 60, 0.12)',
-        'card-dark': '0 1px 2px rgba(0,0,0,0.4), 0 8px 30px -12px rgba(0,0,0,0.6)',
+        card: '0 1px 2px rgba(16, 24, 60, 0.04), 0 8px 24px -12px rgba(16, 24, 60, 0.09)',
+        'card-dark': '0 1px 2px rgba(0,0,0,0.22), 0 8px 30px -12px rgba(0,0,0,0.34)',
         glow: '0 0 0 1px rgba(53, 56, 214, 0.25), 0 8px 30px -8px rgba(53, 56, 214, 0.38)',
       },
       borderRadius: {

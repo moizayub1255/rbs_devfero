@@ -876,7 +876,7 @@ export default function TeamChat() {
             if (e.target === e.currentTarget) setNewGroupOpen(false);
           }}
         >
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-surface-darkAlt p-5 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl bg-surface-lightAlt dark:bg-surface-darkAlt p-5 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold text-slate-800 dark:text-slate-100">
                 Create Group
