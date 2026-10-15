@@ -93,12 +93,12 @@ export default function Header({ onOpenMobile }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 h-16 flex items-center justify-between gap-4 px-4 lg:px-6 border-b border-slate-200/70 dark:border-white/5 bg-white/80 dark:bg-surface-dark/80 backdrop-blur-md">
+    <header className="sticky top-0 z-30 h-16 flex items-center justify-between gap-4 px-4 lg:px-6 border-b border-white/15 bg-gradient-to-r from-[#3538D6] to-[#292C91] dark:from-[#25286F] dark:to-[#171947] text-white">
       <div className="flex items-center gap-3 min-w-0">
-        <button className="lg:hidden btn-ghost !p-2" onClick={onOpenMobile}>
+        <button className="lg:hidden btn-ghost !p-2 text-white hover:bg-white/10 hover:text-white" onClick={onOpenMobile}>
           <Menu size={20} />
         </button>
-        <h1 className="font-display font-bold text-lg text-slate-800 dark:text-white truncate">
+        <h1 className="font-display font-bold text-lg text-white truncate">
           {title}
         </h1>
       </div>
@@ -109,7 +109,7 @@ export default function Header({ onOpenMobile }) {
             value={localStorage.getItem("bp_branch_id") || user.branches[0].id}
             onChange={(event) => switchBranch(event.target.value)}
             aria-label="Select office"
-            className="h-9 max-w-36 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-surface-darkAlt dark:text-slate-200"
+            className="h-9 max-w-36 rounded-lg border border-white/20 bg-white/10 px-2 text-xs font-semibold text-white"
           >
             {user.branches.map((branch) => (
               <option key={branch.id} value={branch.id}>
@@ -123,7 +123,7 @@ export default function Header({ onOpenMobile }) {
           browserPermission === "default" && (
             <button
               onClick={requestPermission}
-              className="btn-ghost !px-2.5 !py-2 text-xs font-medium text-royal-600 dark:text-royal-300"
+              className="btn-ghost !px-2.5 !py-2 text-xs font-medium text-white hover:bg-white/10 hover:text-white"
               title="Enable desktop alerts"
             >
               <BellRing size={15} className="mr-1 inline" />
@@ -135,11 +135,11 @@ export default function Header({ onOpenMobile }) {
         <div className="relative" ref={bellRef}>
           <button
             onClick={() => setBellOpen((v) => !v)}
-            className="btn-ghost !p-2.5 relative"
+            className="btn-ghost !p-2.5 relative text-white hover:bg-white/10 hover:text-white"
           >
             <Bell size={19} />
             {unreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 rounded-full bg-royal-600 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 rounded-full bg-white text-[#3538D6] text-[10px] font-bold flex items-center justify-center">
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
@@ -206,7 +206,7 @@ export default function Header({ onOpenMobile }) {
         {/* Theme Toggle */}
         <button
           onClick={toggleTheme}
-          className="btn-ghost !p-2.5"
+          className="btn-ghost !p-2.5 text-white hover:bg-white/10 hover:text-white"
           title="Toggle theme"
         >
           {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
@@ -216,7 +216,7 @@ export default function Header({ onOpenMobile }) {
         <div className="relative" ref={msgRef}>
           <button
             onClick={() => setMsgOpen((v) => !v)}
-            className="btn-ghost !p-2.5"
+            className="btn-ghost !p-2.5 text-white hover:bg-white/10 hover:text-white"
           >
             <MessageCircle size={19} />
           </button>

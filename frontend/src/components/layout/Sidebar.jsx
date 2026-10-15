@@ -13,20 +13,20 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={onCloseMobile} />
       )}
       <aside
-        className={`fixed lg:sticky top-0 z-50 lg:z-0 h-screen w-72 shrink-0 bg-white dark:bg-surface-darkAlt border-r border-slate-200/70 dark:border-white/5
+        className={`app-sidebar fixed lg:sticky top-0 z-50 lg:z-0 h-screen w-72 shrink-0 bg-gradient-to-br from-[#3538D6] via-[#2F32B3] to-[#24266F] dark:from-[#25286F] dark:via-[#1B1D55] dark:to-[#12143B] text-white border-r border-white/15
         flex flex-col transition-transform duration-200 ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
-        <div className="flex items-center justify-between px-5 h-16 border-b border-slate-100 dark:border-white/5">
+        <div className="flex items-center justify-between px-5 h-16 border-b border-white/15">
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-royal-600 text-white flex items-center justify-center shadow-glow">
+            <div className="h-9 w-9 rounded-xl bg-white/15 text-white flex items-center justify-center">
               <Boxes size={18} />
             </div>
             <div className="leading-tight">
-              <p className="font-display font-bold text-slate-800 dark:text-white text-sm">Royal Business Solution</p>
+              <p className="font-display font-bold text-white text-sm">Royal Business Solution</p>
               {/* <p className="text-[11px] text-slate-400"></p> */}
             </div>
           </div>
-          <button className="lg:hidden btn-ghost !p-1.5" onClick={onCloseMobile}><X size={18} /></button>
+          <button className="lg:hidden btn-ghost !p-1.5 text-white hover:bg-white/10 hover:text-white" onClick={onCloseMobile}><X size={18} /></button>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-3">
@@ -54,14 +54,14 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-100 dark:border-white/5">
-          <div className="flex items-center gap-2.5 px-2 py-2 mb-1">
-            <div className="h-9 w-9 rounded-full bg-royal-600/10 text-royal-600 dark:text-royal-300 flex items-center justify-center font-semibold text-sm shrink-0">
+        <div className="p-3 border-t border-white/15">
+          <div className="flex items-center gap-2.5 px-2 py-2 mb-1 rounded-xl bg-white/[0.06]">
+            <div className="h-9 w-9 rounded-full bg-white/15 text-white flex items-center justify-center font-semibold text-sm shrink-0">
               {user?.full_name?.[0]?.toUpperCase() || '?'}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{user?.full_name}</p>
-              <p className="text-[11px] text-slate-400 capitalize truncate">{user?.role} · {user?.department}</p>
+              <p className="text-sm font-semibold text-white truncate">{user?.full_name}</p>
+              <p className="text-[11px] text-white/65 capitalize truncate">{user?.role} · {user?.department}</p>
             </div>
           </div>
           <button onClick={logout} className="sidebar-link w-full text-red-500 hover:bg-red-500/10">
