@@ -166,7 +166,7 @@ export default function Leave() {
                   onClick={(e) => e.stopPropagation()}
                 >
                   <button
-                    className="btn-ghost !p-2 text-emerald-500"
+                    className="btn-ghost !p-2 text-royal-600 dark:text-royal-300"
                     onClick={() => setStatus(r.id, "accepted")}
                   >
                     <Check size={15} />
@@ -243,7 +243,7 @@ export default function Leave() {
             </p>
           </div>
           <div className="px-5 py-4">
-            <Check size={18} className="text-emerald-500 mb-2" />
+            <Check size={18} className="text-royal-500 mb-2" />
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
               Wait for approval
             </p>

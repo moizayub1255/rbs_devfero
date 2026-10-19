@@ -4,8 +4,8 @@ import { useNotifications } from "../../context/NotificationContext";
 const toneConfig = {
   success: {
     icon: CheckCircle2,
-    ring: "bg-emerald-600/10 text-emerald-600 dark:text-emerald-200",
-    card: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-700/40 dark:bg-emerald-500/10",
+    ring: "bg-royal-600/10 text-royal-600 dark:text-royal-200",
+    card: "border-royal-200 bg-royal-50 text-royal-700 dark:border-royal-700/40 dark:bg-royal-500/10",
   },
   danger: {
     icon: AlertTriangle,

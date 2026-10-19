@@ -1,20 +1,20 @@
 const STYLES = {
   // attendance
-  present: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  present: 'bg-royal-500/10 text-royal-600 dark:text-royal-300',
   late: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
   absent: 'bg-red-500/10 text-red-600 dark:text-red-400',
   onleave: 'bg-royal-500/10 text-royal-600 dark:text-royal-300',
   not_marked: 'bg-slate-400/10 text-slate-500 dark:text-slate-400',
   // generic active/status
-  active: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  active: 'bg-royal-500/10 text-royal-600 dark:text-royal-300',
   inactive: 'bg-slate-400/10 text-slate-500 dark:text-slate-400',
   resigned: 'bg-red-500/10 text-red-600 dark:text-red-400',
   terminated: 'bg-red-500/10 text-red-600 dark:text-red-400',
   // leave / requests
   pending: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  accepted: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  accepted: 'bg-royal-500/10 text-royal-600 dark:text-royal-300',
   rejected: 'bg-red-500/10 text-red-600 dark:text-red-400',
-  paid: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  paid: 'bg-royal-500/10 text-royal-600 dark:text-royal-300',
   // leads stages
   new: 'bg-royal-500/10 text-royal-600 dark:text-royal-300',
   contacted: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
@@ -22,18 +22,18 @@ const STYLES = {
   negotiating: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
   lost: 'bg-red-500/10 text-red-600 dark:text-red-400',
   no_stage: 'bg-slate-400/10 text-slate-500 dark:text-slate-400',
-  sale_done: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  sale_done: 'bg-royal-500/10 text-royal-600 dark:text-royal-300',
   // tasks
   not_started: 'bg-slate-400/10 text-slate-500 dark:text-slate-400',
   in_progress: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  completed: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  completed: 'bg-royal-500/10 text-royal-600 dark:text-royal-300',
   // priority
-  low: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  low: 'bg-royal-500/10 text-royal-600 dark:text-royal-300',
   medium: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
   high: 'bg-red-500/10 text-red-600 dark:text-red-400',
   // objections
   open: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  resolved: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  resolved: 'bg-royal-500/10 text-royal-600 dark:text-royal-300',
 };
 
 const LABELS = {

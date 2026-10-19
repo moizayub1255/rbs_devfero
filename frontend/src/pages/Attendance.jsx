@@ -277,7 +277,7 @@ export default function Attendance() {
                           <span
                             className={`badge ${
                               rec.status === "present"
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                ? "bg-royal-500/10 text-royal-600 dark:text-royal-300"
                                 : rec.status === "late"
                                   ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
                                   : rec.status === "onleave"

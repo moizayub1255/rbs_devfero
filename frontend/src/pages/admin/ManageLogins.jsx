@@ -275,7 +275,7 @@ export default function ManageLogins() {
             {r.status === "active" ? (
               <Ban size={15} className="text-amber-500" />
             ) : (
-              <CheckCircle2 size={15} className="text-emerald-500" />
+              <CheckCircle2 size={15} className="text-royal-500" />
             )}
           </button>
           <button

@@ -372,7 +372,7 @@ export default function MockEvaluation() {
           icon={BriefcaseBusiness}
           label="Hire"
           value={stats.hired}
-          tone="emerald"
+          tone="green"
         />
         <StatCard
           icon={ShieldCheck}
@@ -583,7 +583,7 @@ function ReviewSection({ section, values }) {
           {section.title}
         </h4>
         <span
-          className={`text-xs font-medium ${hasReview ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}
+          className={`text-xs font-medium ${hasReview ? "text-royal-600 dark:text-royal-300" : "text-amber-600 dark:text-amber-400"}`}
         >
           {hasReview ? "Review submitted" : "Review pending"}
         </span>

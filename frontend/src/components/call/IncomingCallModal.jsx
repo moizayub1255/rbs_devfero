@@ -36,7 +36,7 @@ export default function IncomingCallModal() {
           <button onClick={declineCall} className="h-14 w-14 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition">
             <PhoneOff size={22} />
           </button>
-          <button onClick={acceptCall} className="h-14 w-14 rounded-full bg-emerald-500 text-white flex items-center justify-center hover:bg-emerald-600 transition">
+          <button onClick={acceptCall} className="h-14 w-14 rounded-full bg-royal-600 text-white flex items-center justify-center hover:bg-royal-700 transition">
             {incomingCall.callType === 'audio' ? <Phone size={22} /> : <Video size={22} />}
           </button>
         </div>

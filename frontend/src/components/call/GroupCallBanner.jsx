@@ -7,7 +7,7 @@ export default function GroupCallBanner() {
 
   return (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[150] card px-4 py-3 flex items-center gap-3 animate-popIn shadow-glow">
-      <div className="h-9 w-9 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center animate-pulse">
+      <div className="h-9 w-9 rounded-full bg-royal-500/10 text-royal-500 flex items-center justify-center animate-pulse">
         <PhoneCall size={16} />
       </div>
       <div className="text-sm">

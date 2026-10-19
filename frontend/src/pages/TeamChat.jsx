@@ -500,7 +500,7 @@ export default function TeamChat() {
                     {u.full_name?.[0]?.toUpperCase()}
                   </span>
                   {onlineUsers.has(u.id) && (
-                    <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 border border-white dark:border-surface-darkAlt" />
+                    <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-royal-400 border border-white dark:border-surface-darkAlt" />
                   )}
                 </span>
                 <span className="truncate">{u.full_name}</span>
@@ -562,7 +562,7 @@ export default function TeamChat() {
                   fill="currentColor"
                   className={
                     onlineUsers.has(activeId)
-                      ? "text-emerald-500"
+                      ? "text-royal-400"
                       : "text-slate-300"
                   }
                 />
