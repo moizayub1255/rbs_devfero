@@ -23,6 +23,7 @@ import Employees from "./pages/admin/Employees";
 import ManageLogins from "./pages/admin/ManageLogins";
 import MockEvaluation from "./pages/MockEvaluation";
 import SalesRecords from "./pages/SalesRecords";
+import Home from "./pages/Home";
 
 import { CallProvider } from "./context/CallContext";
 import IncomingCallModal from "./components/call/IncomingCallModal";
@@ -158,7 +159,7 @@ function AppRoutes() {
         <Route path="chat" element={<TeamChat />} />
       </Route>
 
-      <Route path="/" element={<RootRedirect />} />
+      <Route path="/" element={<Home />} />
       <Route path="*" element={<RootRedirect />} />
     </Routes>
   );
