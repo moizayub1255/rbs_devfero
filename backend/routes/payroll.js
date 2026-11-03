@@ -186,10 +186,13 @@ router.patch("/:id/note", async (req, res) => {
 });
 
 router.get("/export/csv", async (req, res) => {
-  const { data, error } = await applyBranch(
+  const { month } = req.query;
+  let query = applyBranch(
     supabase.from("payroll").select("*, employees(name)"),
     req,
   );
+  if (month) query = query.eq("month", month);
+  const { data, error } = await query;
   if (error) return res.status(500).json({ message: error.message });
   const rows = data.map((r) =>
     [

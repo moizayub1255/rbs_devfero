@@ -26,6 +26,11 @@ const emptyForm = {
   admin_note: "",
 };
 
+const getCurrentMonth = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+};
+
 const formatDate = (value) => {
   if (!value) return "—";
   const date = new Date(value);
@@ -43,6 +48,7 @@ export default function Payroll() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
   const [employees, setEmployees] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
@@ -52,23 +58,29 @@ export default function Payroll() {
   const [submitting, setSubmitting] = useState(false);
   const [deleteRow, setDeleteRow] = useState(null);
 
-  const load = () => {
+  const load = (month = selectedMonth) => {
     setLoading(true);
     payrollApi
-      .list({ search })
+      .list({ search, month })
       .then(({ data }) => setRows(data))
       .finally(() => setLoading(false));
   };
   useEffect(() => {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
-  }, [search]);
+  }, [search, selectedMonth]);
   useEffect(() => {
     if (isAdminLike) employeesApi.list().then(({ data }) => setEmployees(data));
   }, []);
 
+  const exportPayroll = () =>
+    downloadCsv(
+      `/payroll/export/csv?month=${encodeURIComponent(selectedMonth)}`,
+      `payroll-${selectedMonth}.csv`,
+    );
+
   const openAdd = () => {
-    setForm(emptyForm);
+    setForm({ ...emptyForm, month: selectedMonth });
     setEditingId(null);
     setModalOpen(true);
   };
@@ -119,7 +131,8 @@ export default function Payroll() {
         });
       }
       setModalOpen(false);
-      load();
+      setSelectedMonth(payload.month);
+      load(payload.month);
     } catch (err) {
       pushToast({
         title: "Payroll Error",
@@ -238,7 +251,7 @@ export default function Payroll() {
             <button
               className="btn-ghost !p-2"
               title="Download"
-              onClick={() => downloadCsv("/payroll/export/csv", "payroll.csv")}
+              onClick={exportPayroll}
             >
               <Download size={15} />
             </button>
@@ -254,9 +267,25 @@ export default function Payroll() {
         search={search}
         onSearchChange={setSearch}
         placeholder="Search by employee…"
+        filters={
+          <div className="min-w-[170px]">
+            <label className="sr-only" htmlFor="payroll-month-filter">
+              Payroll month
+            </label>
+            <input
+              id="payroll-month-filter"
+              type="month"
+              className="input"
+              value={selectedMonth}
+              onChange={(e) => {
+                if (e.target.value) setSelectedMonth(e.target.value);
+              }}
+            />
+          </div>
+        }
         onAdd={isAdminLike ? openAdd : undefined}
         addLabel="Add Payroll"
-        onExport={() => downloadCsv("/payroll/export/csv", "payroll.csv")}
+        onExport={exportPayroll}
       />
       <DataTable
         columns={columns}
