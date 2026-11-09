@@ -44,7 +44,7 @@ export default function PublicLayout() {
             <NavLink to="/contact" onClick={closeMenu}>Contact</NavLink>
             <Link className="home-profile-link" to="/login" onClick={closeMenu}>
               <CircleUserRound size={17} />
-              <span>Client login</span>
+              <span>Login</span>
             </Link>
           </nav>
         </div>
@@ -56,7 +56,7 @@ export default function PublicLayout() {
         <div className="home-footer-main">
           <Brand />
           <p>Business gas, electricity and water brokerage.</p>
-          <Link className="home-footer-login" to="/login">Client login <ArrowUpRight size={15} /></Link>
+          <Link className="home-footer-login" to="/login">Login <ArrowUpRight size={15} /></Link>
         </div>
         <div className="home-footer-bottom">
           <span>© {new Date().getFullYear()} Royal Business Solution</span>

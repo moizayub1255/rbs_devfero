@@ -129,7 +129,7 @@ export default function Home() {
             </p>
             <div className="home-hero-actions">
               <Link className="home-button home-button-primary" to="/login">
-                Client login <ArrowRight size={17} />
+                Login <ArrowRight size={17} />
               </Link>
               <a className="home-text-link" href="#platform">
                 Explore our services <ArrowDown size={15} />

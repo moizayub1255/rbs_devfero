@@ -1,4 +1,4 @@
-import { ArrowRight, Droplets, Flame, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, Droplets, Flame, Send, ShieldCheck, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const topics = [
@@ -60,6 +60,55 @@ export default function Contact() {
               </div>
             </article>
           ))}
+        </div>
+        <div className="public-page-container contact-form-container">
+          <form className="contact-form" onSubmit={(event) => event.preventDefault()}>
+            <div className="contact-form-heading">
+              <div>
+                <p className="home-section-label">GET IN TOUCH</p>
+                <h3>Tell us a little about <span>your enquiry.</span></h3>
+              </div>
+              <p>Share a few details and we’ll know which utility options you’re interested in.</p>
+            </div>
+            <div className="contact-form-grid">
+              <label className="contact-form-field">
+                <span>Your name</span>
+                <input autoComplete="name" name="name" placeholder="e.g. Alex Morgan" />
+              </label>
+              <label className="contact-form-field">
+                <span>Business name</span>
+                <input autoComplete="organization" name="business" placeholder="e.g. Acme Ltd" />
+              </label>
+              <label className="contact-form-field">
+                <span>Email address</span>
+                <input autoComplete="email" name="email" placeholder="you@business.com" type="email" />
+              </label>
+              <label className="contact-form-field">
+                <span>Phone number <small>Optional</small></span>
+                <input autoComplete="tel" name="phone" placeholder="Your contact number" type="tel" />
+              </label>
+              <label className="contact-form-field contact-form-field-full">
+                <span>What can we help with?</span>
+                <select defaultValue="" name="utility" required>
+                  <option disabled value="">Select a utility</option>
+                  <option value="gas">Gas</option>
+                  <option value="electricity">Electricity</option>
+                  <option value="water">Water</option>
+                  <option value="multiple">Multiple utilities</option>
+                </select>
+              </label>
+              <label className="contact-form-field contact-form-field-full">
+                <span>Your message</span>
+                <textarea name="message" placeholder="Tell us what you’re looking for..." rows="5" />
+              </label>
+            </div>
+            <div className="contact-form-footer">
+              <p>This contact form is a static preview and does not send messages yet.</p>
+              <button className="home-button home-button-primary" type="button">
+                Send enquiry <Send size={16} />
+              </button>
+            </div>
+          </form>
         </div>
         <div className="public-page-container">
           <div className="contact-next-step">
