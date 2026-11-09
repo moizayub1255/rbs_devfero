@@ -8,6 +8,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import ToastContainer from "./components/common/ToastContainer";
 import ProtectedRoute from "./components/layout/ProtectedRoute";
 import DashboardLayout from "./components/layout/DashboardLayout";
+import PublicLayout from "./components/layout/PublicLayout";
 
 import Login from "./pages/auth/Login";
 import Dashboard from "./pages/Dashboard";
@@ -24,6 +25,8 @@ import ManageLogins from "./pages/admin/ManageLogins";
 import MockEvaluation from "./pages/MockEvaluation";
 import SalesRecords from "./pages/SalesRecords";
 import Home from "./pages/Home";
+import About from "./pages/About";
+import Contact from "./pages/Contact";
 
 import { CallProvider } from "./context/CallContext";
 import IncomingCallModal from "./components/call/IncomingCallModal";
@@ -159,7 +162,11 @@ function AppRoutes() {
         <Route path="chat" element={<TeamChat />} />
       </Route>
 
-      <Route path="/" element={<Home />} />
+      <Route path="/" element={<PublicLayout />}>
+        <Route index element={<Home />} />
+        <Route path="about" element={<About />} />
+        <Route path="contact" element={<Contact />} />
+      </Route>
       <Route path="*" element={<RootRedirect />} />
     </Routes>
   );

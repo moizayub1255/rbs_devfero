@@ -4,17 +4,12 @@ import {
   ArrowUpRight,
   Check,
   ChevronRight,
-  CircleUserRound,
   Droplets,
   Flame,
-  LogIn,
-  Menu,
   Sparkles,
   ShieldCheck,
   Zap,
-  X,
 } from "lucide-react";
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import "../styles/home.css";
 
@@ -50,18 +45,6 @@ const steps = [
   ["Review supplier options", "We help you compare available gas, electricity and water contracts."],
   ["We coordinate the next steps", "Our team liaises with the chosen supplier to help move things along."],
 ];
-
-function Brand() {
-  return (
-    <Link className="home-brand" to="/" aria-label="Royal Business Solution home">
-      <img src="/rbs_logo.jpeg" alt="" />
-      <span>
-        Royal Business
-        <strong>Solution</strong>
-      </span>
-    </Link>
-  );
-}
 
 function BrokeragePreview() {
   return (
@@ -132,36 +115,8 @@ function BrokeragePreview() {
 }
 
 export default function Home() {
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  const closeMenu = () => setMenuOpen(false);
-
   return (
     <main className="public-home" id="top">
-      <header className="home-header">
-        <div className="home-header-inner">
-          <Brand />
-          <button
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="home-menu-toggle"
-            onClick={() => setMenuOpen((open) => !open)}
-            type="button"
-          >
-            {menuOpen ? <X size={21} /> : <Menu size={21} />}
-          </button>
-          <nav className={menuOpen ? "home-nav home-nav-open" : "home-nav"} aria-label="Main navigation">
-            <a href="#platform" onClick={closeMenu}>Our services</a>
-            <a href="#about" onClick={closeMenu}>How it works</a>
-            <a href="#contact" onClick={closeMenu}>Contact</a>
-            <Link className="home-profile-link" to="/login" onClick={closeMenu}>
-              <CircleUserRound size={17} />
-              <span>Profile</span>
-            </Link>
-          </nav>
-        </div>
-      </header>
-
       <section className="home-hero">
         <div className="home-hero-inner">
           <div className="home-hero-copy">
@@ -244,7 +199,7 @@ export default function Home() {
           <div className="home-platform-callout">
             <div className="home-callout-icon"><ShieldCheck size={20} /></div>
             <p><strong>We act as your broker, not your utility supplier.</strong><span>Utility services are supplied by the provider you choose.</span></p>
-            <a className="home-callout-link" href="#contact">Talk to our team <ArrowUpRight size={16} /></a>
+            <Link className="home-callout-link" to="/contact">Talk to our team <ArrowUpRight size={16} /></Link>
           </div>
         </div>
       </section>
@@ -257,23 +212,11 @@ export default function Home() {
             <h2>Let’s talk about <span>your utilities.</span></h2>
             <p className="home-contact-copy">Tell us what your business needs. Our team can help you understand supplier options and the next steps.</p>
           </div>
-          <a className="home-button home-button-light" href="#platform">
-            Explore our services <ArrowRight size={17} />
-          </a>
+          <Link className="home-button home-button-light" to="/contact">
+            Contact RBS <ArrowRight size={17} />
+          </Link>
         </div>
       </section>
-
-      <footer className="home-footer">
-        <div className="home-footer-main">
-          <Brand />
-          <p>Business gas, electricity and water brokerage.</p>
-          <Link className="home-footer-login" to="/login">Client login <ArrowUpRight size={15} /></Link>
-        </div>
-        <div className="home-footer-bottom">
-          <span>© {new Date().getFullYear()} Royal Business Solution</span>
-          <a href="#top" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Back to top</a>
-        </div>
-      </footer>
     </main>
   );
 }
